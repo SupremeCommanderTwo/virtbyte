@@ -1,0 +1,53 @@
+name: Bug report
+description: Report reproducible incorrect behavior in Virtbyte.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "For security vulnerabilities, follow the [security policy](https://github.com/SupremeCommanderTwo/virtbyte/blob/main/SECURITY.md). Remove credentials and private infrastructure information from your report."
+  - type: input
+    id: version
+    attributes:
+      label: Virtbyte version or commit
+      description: Include the backend and agent versions if they differ.
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment method
+      options:
+        - Local Docker
+        - Docker or Podman Compose
+        - Native installation (systemd)
+        - DEB or RPM packages
+        - Kubernetes / Helm
+        - Development checkout
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Describe the relevant configuration, UI or API operation and how to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include sanitized errors, task status, and screenshots if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Linux distribution, libvirt/QEMU versions, browser and relevant host or storage configuration.

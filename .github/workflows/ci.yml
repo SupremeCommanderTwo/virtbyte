@@ -18,8 +18,19 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.14"
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql qemu-utils bubblewrap xorriso
+      - name: Install Python test infrastructure
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            postgresql qemu-utils qemu-system-x86 libvirt-daemon libvirt-daemon-driver-qemu \
+            dnsmasq-base bubblewrap xorriso
+          command -v libvirtd qemu-system-x86_64 qemu-io
       - run: find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name bin | sort -V | tail -1 >> "$GITHUB_PATH"
+      - name: Verify distributed license copies
+        run: |
+          for file in packages/{agent,backend,contracts}/LICENSE frontend/public/LICENSE deploy/helm/virtbyte/LICENSE tools/terraform-provider-virtbyte/LICENSE; do
+            cmp LICENSE "$file"
+          done
       - run: uv sync --frozen
       - run: uv run ruff format --check .
       - run: uv run ruff check .
@@ -46,6 +57,10 @@ jobs:
       - run: pnpm -C frontend gen:api && git diff --exit-code frontend/src/api
       - run: pnpm -C frontend check
       - run: pnpm -C frontend build
+      - run: pnpm -C frontend exec playwright install --with-deps chromium
+      - run: pnpm -C frontend test:e2e --workers=2
+        env:
+          CHROMIUM_PATH: ""
 
   terraform:
     runs-on: ubuntu-latest
@@ -145,6 +160,7 @@ jobs:
         run: |
           pnpm -C frontend install --frozen-lockfile
           pnpm -C frontend build
+          cmp LICENSE frontend/out/LICENSE
           tar -czf "dist/release/virtbyte-frontend-$VERSION.tar.gz" -C frontend/out .
       - name: Build native control-plane and agent packages
         run: bash tools/build_packages.sh --version "$VERSION" --skip-frontend-build --out-dir dist/release
@@ -155,7 +171,8 @@ jobs:
         run: |
           go build -trimpath -ldflags "-X main.version=$VERSION" -o "$RUNNER_TEMP/terraform-provider-virtbyte" .
           "$RUNNER_TEMP/terraform-provider-virtbyte" version
-          tar -czf "$GITHUB_WORKSPACE/dist/release/terraform-provider-virtbyte-$VERSION-linux-amd64.tar.gz" -C "$RUNNER_TEMP" terraform-provider-virtbyte
+          tar -czf "$GITHUB_WORKSPACE/dist/release/terraform-provider-virtbyte-$VERSION-linux-amd64.tar.gz" \
+            -C "$RUNNER_TEMP" terraform-provider-virtbyte -C "$GITHUB_WORKSPACE" LICENSE
       - name: Package the versioned Helm chart
         run: |
           chart="$RUNNER_TEMP/virtbyte-chart"

@@ -15,6 +15,7 @@ frontend/.pnpm-store/
 frontend/test-results/
 frontend/playwright-report/
 .coverage
+.coverage.*
 deploy/.env
 deploy/.secrets.env
 deploy/pki/

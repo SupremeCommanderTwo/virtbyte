@@ -24,6 +24,7 @@ COPY frontend/ ./
 RUN pnpm build
 
 FROM nginx:1.27-alpine AS frontend-prod
+LABEL org.opencontainers.image.licenses="MIT"
 COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=frontend-build /src/frontend/out /usr/share/nginx/html
 ENV VIRTBYTE_BACKEND_UPSTREAM=backend:8000
@@ -33,7 +34,7 @@ FROM python:3.14-slim AS python-uv
 RUN pip install --no-cache-dir uv
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /src
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock LICENSE ./
 COPY packages packages
 
 FROM python-uv AS build-backend
@@ -46,6 +47,8 @@ FROM python-uv AS build
 RUN uv sync --frozen --no-dev --all-packages --no-editable
 
 FROM python:3.14-slim AS backend-runtime
+LABEL org.opencontainers.image.licenses="MIT"
+COPY LICENSE /usr/share/licenses/virtbyte/LICENSE
 # qemu-img and bubblewrap validate uploaded images in a sandbox, xorriso builds
 # cloud-init media, and util-linux provides prlimit.
 RUN apt-get update \
@@ -62,6 +65,8 @@ WORKDIR /var/lib/virtbyte
 CMD ["virtbyte-backend", "serve"]
 
 FROM python:3.14-slim AS agent-runtime
+LABEL org.opencontainers.image.licenses="MIT"
+COPY LICENSE /usr/share/licenses/virtbyte/LICENSE
 # qemu-img validates pool images on-host, xorriso builds cloud-init media, and util-linux provides host runtime tools.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends qemu-utils xorriso util-linux \

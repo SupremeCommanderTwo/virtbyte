@@ -3,6 +3,8 @@ name = "virtbyte-agent"
 version = "0.1.0"
 description = "Per-host agent: mTLS API over libvirt"
 requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "virtbyte-contracts",
     "libvirtpy>=0.3.0",
@@ -14,6 +16,12 @@ dependencies = [
     "websockets>=17.4",
     "httpx>=0.27",
 ]
+[project.urls]
+Homepage = "https://github.com/SupremeCommanderTwo/virtbyte"
+Repository = "https://github.com/SupremeCommanderTwo/virtbyte"
+Issues = "https://github.com/SupremeCommanderTwo/virtbyte/issues"
+Documentation = "https://github.com/SupremeCommanderTwo/virtbyte/blob/main/docs/usage.md"
+
 [project.scripts]
 virtbyte-agent = "virtbyte_agent.cli:main"
 [build-system]

@@ -2,6 +2,8 @@ name: virtbyte-control-plane
 arch: ${VIRTBYTE_ARCH:-amd64}
 platform: linux
 version: ${VIRTBYTE_VERSION:-0.1.0}
+license: MIT
+homepage: https://github.com/SupremeCommanderTwo/virtbyte
 section: admin
 priority: optional
 maintainer: Virtbyte Maintainers <ops@virtbyte.invalid>
@@ -22,6 +24,10 @@ overrides:
       - xorriso
       - util-linux
 contents:
+  - src: LICENSE
+    dst: /usr/share/doc/virtbyte-control-plane/LICENSE
+    file_info:
+      mode: 0644
   - src: ${STAGE_DIR}/venv/
     dst: /opt/virtbyte/venv/
     type: tree

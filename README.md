@@ -17,6 +17,9 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/SupremeCommanderTwo/virtbyte/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/SupremeCommanderTwo/virtbyte/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/SupremeCommanderTwo/virtbyte/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/SupremeCommanderTwo/virtbyte"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-006d75"></a>
   <img alt="Python 3.14 or newer" src="https://img.shields.io/badge/Python-3.14%2B-3776AB?logo=python&logoColor=white">
   <img alt="Linux" src="https://img.shields.io/badge/Linux-KVM-FCC624?logo=linux&logoColor=black">
   <img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white">
@@ -64,10 +67,11 @@ The local Docker stack is the simplest way to evaluate Virtbyte on a Linux KVM h
 - `uv`, Python 3.14 or newer and OpenSSL for initialization.
 - A user with access to the Docker daemon and host libvirt.
 
-Download or clone this repository from your Git hosting service and run the following
-commands from the repository root.
+Clone the repository and run the following commands.
 
 ```bash
+git clone https://github.com/SupremeCommanderTwo/virtbyte.git
+cd virtbyte
 tools/docker.sh init
 tools/docker.sh up -d --build
 ```
@@ -128,7 +132,7 @@ control plane and an enrolled agent on each hypervisor.
 | Local Docker | Evaluation and single-host development | [Local Docker](docs/runbooks/docker.md) |
 | Docker / Podman Compose | Containerized control plane with native or containerized agents | [Container deployment](docs/runbooks/deploy-containers.md) |
 | Native Linux (systemd) | Single-host appliance or separate control-plane and hypervisor servers | [Native installation](docs/runbooks/deploy-plain-os.md) |
-| DEB / RPM | Native installation using locally built packages | [Package installation](docs/runbooks/deploy-plain-os.md#variant-1c-via-deb--rpm-nfpm) |
+| DEB / RPM | Native installation using release or locally built packages | [Package installation](docs/runbooks/deploy-plain-os.md#variant-1c-via-deb--rpm-nfpm) |
 | Kubernetes | Helm-managed control plane with external agents or KVM worker nodes | [Kubernetes deployment](docs/runbooks/deploy-kubernetes.md) |
 
 ### Containerized deployment
@@ -175,7 +179,8 @@ agent using the [native installation guide](docs/runbooks/deploy-plain-os.md).
 
 ### Installation packages and Helm
 
-Build DEB and RPM packages with the repository's packaging script, `uv`, `pnpm` and `nfpm`.
+Download published DEB, RPM and Helm packages from [GitHub Releases](https://github.com/SupremeCommanderTwo/virtbyte/releases) when available.
+To build DEB and RPM packages locally, use the repository's packaging script, `uv`, `pnpm` and `nfpm`.
 
 ```bash
 bash tools/build_packages.sh
@@ -231,12 +236,13 @@ Host agents execute infrastructure operations under explicit capability grants.
 - [Storage and images](docs/runbooks/images.md), [console](docs/runbooks/console.md)
   and [browser ISO](docs/runbooks/browser-media.md).
 - [Identity and roles](docs/runbooks/identity.md) and [monitoring](docs/runbooks/monitoring.md).
-- [OpenAPI schema](frontend/openapi.json) and [Terraform provider](tools/terraform-provider-virtbyte/README.md).
+- [Generated API types](frontend/src/api/schema.d.ts) and [Terraform provider](tools/terraform-provider-virtbyte/README.md).
+  Export the OpenAPI JSON using `pnpm -C frontend gen:api`.
 
 ## Development
 
-Use Python 3.14+, `uv`, Node.js 22 and pnpm 10. PostgreSQL test binaries, QEMU tools,
-`bubblewrap` and `xorriso` are needed for the appropriate backend and agent test suites.
+Use Python 3.14+, `uv`, Node.js 22 and pnpm 10. PostgreSQL test binaries, `libvirtd`, QEMU (including `qemu-system-x86_64`, `qemu-img` and `qemu-io`),
+`bubblewrap` and `xorriso` are needed for the full backend and agent test suites.
 
 ```bash
 uv sync --frozen
@@ -273,10 +279,18 @@ and `containers.txt` lists their names.
 
 All CI checks, including the configured 97% coverage threshold, must pass before
 publication. The native packages require the host's Python 3.14 interpreter.
-See the [release procedure](docs/runbooks/releases.md) for details.
+See the [release procedure](docs/runbooks/releases.md) for details and the [changelog](CHANGELOG.md) for project changes.
 
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [development guide](docs/development.md) for project conventions and verification
 requirements.
+
+Report bugs and feature requests in [GitHub Issues](https://github.com/SupremeCommanderTwo/virtbyte/issues/new/choose).
+For security vulnerabilities, follow the [security policy](SECURITY.md).
+
+## License
+
+Virtbyte is distributed under the [MIT License](LICENSE). Third-party dependencies
+retain their respective licenses.

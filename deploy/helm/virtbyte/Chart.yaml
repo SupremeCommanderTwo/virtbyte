@@ -4,3 +4,9 @@ description: Virtbyte KVM/QEMU control plane (backend, static Nginx UI, PostgreS
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
+home: https://github.com/SupremeCommanderTwo/virtbyte
+icon: https://raw.githubusercontent.com/SupremeCommanderTwo/virtbyte/main/docs/assets/brand/virtbyte-logo-256.png
+sources:
+  - https://github.com/SupremeCommanderTwo/virtbyte
+annotations:
+  artifacthub.io/license: MIT

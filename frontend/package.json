@@ -2,6 +2,16 @@
   "name": "virtbyte-frontend",
   "version": "0.2.1",
   "private": true,
+  "license": "MIT",
+  "homepage": "https://github.com/SupremeCommanderTwo/virtbyte",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SupremeCommanderTwo/virtbyte.git",
+    "directory": "frontend"
+  },
+  "bugs": {
+    "url": "https://github.com/SupremeCommanderTwo/virtbyte/issues"
+  },
   "scripts": {
     "dev": "NEXT_DEV=1 node dev-server.mjs",
     "build": "next build",

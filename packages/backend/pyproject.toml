@@ -3,6 +3,8 @@ name = "virtbyte-backend"
 version = "0.1.0"
 description = "Control plane API"
 requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
   "virtbyte-contracts",
   "fastapi>=0.115",
@@ -17,6 +19,12 @@ dependencies = [
   "websockets>=17.4",
   "prometheus-client>=0.26.0",
 ]
+[project.urls]
+Homepage = "https://github.com/SupremeCommanderTwo/virtbyte"
+Repository = "https://github.com/SupremeCommanderTwo/virtbyte"
+Issues = "https://github.com/SupremeCommanderTwo/virtbyte/issues"
+Documentation = "https://github.com/SupremeCommanderTwo/virtbyte/blob/main/docs/usage.md"
+
 [project.scripts]
 virtbyte-backend = "virtbyte_backend.cli:main"
 [build-system]

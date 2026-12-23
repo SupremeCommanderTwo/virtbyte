@@ -23,6 +23,8 @@ verify_package() {
     *) echo "Unsupported native package format: $package" >&2; return 1 ;;
   esac
 
+  test -s "$destination/usr/share/doc/virtbyte-$component/LICENSE"
+
   local runtime="/opt/virtbyte/agent-venv"
   local executable="virtbyte-agent"
   if [[ "$component" == "control-plane" ]]; then

@@ -3,7 +3,15 @@ name = "virtbyte-contracts"
 version = "0.1.0"
 description = "Shared wire models between backend and agent"
 requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["pydantic>=2.14"]
+[project.urls]
+Homepage = "https://github.com/SupremeCommanderTwo/virtbyte"
+Repository = "https://github.com/SupremeCommanderTwo/virtbyte"
+Issues = "https://github.com/SupremeCommanderTwo/virtbyte/issues"
+Documentation = "https://github.com/SupremeCommanderTwo/virtbyte/blob/main/docs/usage.md"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

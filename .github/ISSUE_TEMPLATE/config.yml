@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Usage and troubleshooting documentation
+    url: https://github.com/SupremeCommanderTwo/virtbyte/blob/main/docs/usage.md
+    about: Installation, configuration, operations and troubleshooting guides.
+  - name: Security vulnerabilities
+    url: https://github.com/SupremeCommanderTwo/virtbyte/blob/main/SECURITY.md
+    about: Follow the private reporting instructions for vulnerabilities.

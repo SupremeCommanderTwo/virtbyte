@@ -25,7 +25,10 @@ pnpm -C frontend test:e2e
 - Live QEMU/KVM domain adoption, live QEMU VNC `RFB` handshake through the backend-to-agent
   mTLS console WebSocket relay, and `start` lifecycle transition.
 
-It skips automatically if `libvirtd` or `qemu-system-x86_64` is absent.
+The suite skips automatically if `libvirtd` or `qemu-system-x86_64` is absent. The full
+97% coverage gate includes these integration tests. Install libvirt, QEMU and `qemu-io`
+before running the gate. GitHub Actions installs these tools and the tests use software
+emulation when KVM is unavailable.
 
 ## Playwright browser E2E
 

@@ -3,6 +3,12 @@
 Read the [development guide](docs/development.md) before making changes. It defines
 our Python, TypeScript, repository layout, and testing conventions.
 
+## Submitting changes
+
+Use [GitHub Issues](https://github.com/SupremeCommanderTwo/virtbyte/issues) to report bugs or discuss substantial changes. Fork the repository, create a focused branch, and open a pull request against `main`. Include reproduction steps for fixes and describe the relevant checks you ran. Follow the [code of conduct](CODE_OF_CONDUCT.md) and report security issues through [SECURITY.md](SECURITY.md).
+
+Contributions to Virtbyte are submitted under the [MIT License](LICENSE). Preserve applicable third-party notices when including external code.
+
 ## Architecture
 
 - The FastAPI backend is a modular monolith with API, workflows, scheduler, and durable tasks.
@@ -18,7 +24,7 @@ our Python, TypeScript, repository layout, and testing conventions.
 
 ## Development
 
-Follow the [setup instructions](README.md#develop). Use fully typed Python, clear
+Follow the [setup instructions](README.md#development). Use fully typed Python, clear
 control flow, documented public interfaces, and the structural limits in the development guide.
 Keep the frontend API types generated from the backend OpenAPI schema. When the contract changes,
 regenerate them with `pnpm -C frontend gen:api`.
@@ -32,6 +38,7 @@ uv run mypy packages
 uv run pytest --cov
 pnpm -C frontend check
 pnpm -C frontend build
+pnpm -C frontend test:e2e
 ```
 
 Run relevant tests for each change and report which checks ran. Review the complete diff,
