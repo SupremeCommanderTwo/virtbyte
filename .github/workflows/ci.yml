@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-yaml
       - run: bash tools/validate_helm.sh
 
@@ -141,7 +141,7 @@ jobs:
         with:
           go-version-file: tools/terraform-provider-virtbyte/go.mod
           cache: false
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
       - name: Install native packaging and verification tools
         run: |
           curl -fsSL https://repo.goreleaser.com/apt/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/goreleaser.gpg
