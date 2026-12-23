@@ -1,0 +1,26 @@
+{{- if and .Values.enrollmentService.enabled .Values.pki.enrollmentEnabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "virtbyte.fullname" . }}-enrollment
+  labels:
+    {{- include "virtbyte.labels" . | nindent 4 }}
+    app.kubernetes.io/component: enrollment
+  {{- with .Values.enrollmentService.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.enrollmentService.type }}
+  ports:
+    - name: enrollment
+      port: {{ .Values.enrollmentService.port }}
+      targetPort: enrollment
+      {{- if and (eq .Values.enrollmentService.type "NodePort") .Values.enrollmentService.nodePort }}
+      nodePort: {{ .Values.enrollmentService.nodePort }}
+      {{- end }}
+  selector:
+    app.kubernetes.io/name: {{ include "virtbyte.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: backend
+{{- end -}}

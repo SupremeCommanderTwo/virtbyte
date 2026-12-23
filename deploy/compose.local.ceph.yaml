@@ -1,0 +1,7 @@
+# Ceph/RBD overlay for deploy/compose.local.yaml.
+# Mounts .local/docker/ceph (ceph.conf + read-only client keyring) into the enrolled agent.
+# tools/docker.sh adds this file automatically when .local/docker/ceph exists.
+services:
+  agent:
+    volumes:
+      - "../.local/docker/ceph:/etc/ceph:ro,z"

@@ -1,0 +1,36 @@
+name: virtbyte-agent
+arch: ${VIRTBYTE_ARCH:-amd64}
+platform: linux
+version: ${VIRTBYTE_VERSION:-0.1.0}
+section: admin
+priority: optional
+maintainer: Virtbyte Maintainers <ops@virtbyte.invalid>
+description: Virtbyte per-host KVM/libvirt mTLS agent
+overrides:
+  deb:
+    depends:
+      - python3.14
+      - qemu-utils | qemu-img
+      - xorriso
+      - util-linux
+  rpm:
+    depends:
+      - python3.14
+      - qemu-img
+      - xorriso
+      - util-linux
+contents:
+  - src: ${STAGE_DIR}/venv/
+    dst: /opt/virtbyte/agent-venv/
+    type: tree
+  - src: deploy/systemd/virtbyte-agent.service
+    dst: /lib/systemd/system/virtbyte-agent.service
+    file_info:
+      mode: 0644
+  - src: deploy/examples/agent.env
+    dst: /etc/virtbyte/agent.env
+    type: config|noreplace
+    file_info:
+      mode: 0640
+scripts:
+  postinstall: deploy/os/postinstall-agent.sh

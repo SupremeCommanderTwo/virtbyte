@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Dev stack: database + backend + frontend" type="CompoundRunConfigurationType">
+    <toRun type="ShConfigurationType" name="Database: start (docker compose)" />
+    <toRun type="PythonConfigurationType" name="Backend: serve" />
+    <toRun type="js.build_tools.npm" name="Frontend: dev server" />
+    <method v="2" />
+  </configuration>
+</component>

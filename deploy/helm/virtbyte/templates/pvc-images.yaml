@@ -1,0 +1,17 @@
+{{- if and .Values.imageStorage.enabled (not .Values.imageStorage.existingClaim) -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "virtbyte.fullname" . }}-images
+  labels:
+    {{- include "virtbyte.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.imageStorage.accessModes | nindent 4 }}
+{{- if .Values.imageStorage.storageClassName }}
+  storageClassName: {{ .Values.imageStorage.storageClassName | quote }}
+{{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.imageStorage.size | quote }}
+{{- end -}}

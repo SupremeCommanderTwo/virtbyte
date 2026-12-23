@@ -1,0 +1,167 @@
+# The whole stack on one Linux host with libvirt: PostgreSQL, a one-shot migration, the
+# backend (which also serves the built frontend) and an agent for this host.
+#
+# Run it through the helper, which keeps its secrets and PKI under .local/docker:
+#   tools/docker.sh init        # once: secrets, development PKI, agent state directory
+#   tools/docker.sh up -d --build
+# Then open http://localhost:8080 and see docs/runbooks/docker.md to enroll the agent.
+#
+# Every service uses the host network and listens on 127.0.0.1 only. The backend runs in
+# local mode (no login, platform authority), which it allows only on loopback. For a
+# reachable deployment use compose.yaml with OIDC behind a TLS proxy instead.
+
+name: virtbyte-local
+
+# Built once by the backend service; the others run the same image.
+x-image: &image
+  image: virtbyte:local
+
+x-hardened: &hardened
+  network_mode: host
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  stop_grace_period: 15s
+
+x-backend: &backend
+  <<: [*image, *hardened]
+  user: "${VIRTBYTE_UID:?run tools/docker.sh init}:${VIRTBYTE_GID:?run tools/docker.sh init}"
+  environment:
+    VIRTBYTE_DATABASE_URL: "postgresql+asyncpg://virtbyte:${POSTGRES_PASSWORD:?run tools/docker.sh init}@127.0.0.1:${POSTGRES_PORT:-55433}/virtbyte"
+    VIRTBYTE_AUTH_MODE: local
+    VIRTBYTE_VIRTUAL_MEDIA_ENABLED: "${VIRTBYTE_VIRTUAL_MEDIA_ENABLED:-true}"
+    VIRTBYTE_VIRTUAL_MEDIA_MAX_SESSIONS: "${VIRTBYTE_VIRTUAL_MEDIA_MAX_SESSIONS:-8}"
+    VIRTBYTE_VIRTUAL_MEDIA_SESSION_RATE_MIB: "${VIRTBYTE_VIRTUAL_MEDIA_SESSION_RATE_MIB:-10}"
+    VIRTBYTE_VIRTUAL_MEDIA_TOTAL_RATE_MIB: "${VIRTBYTE_VIRTUAL_MEDIA_TOTAL_RATE_MIB:-50}"
+    VIRTBYTE_VIRTUAL_MEDIA_BUFFER_FRAMES: "${VIRTBYTE_VIRTUAL_MEDIA_BUFFER_FRAMES:-4}"
+    VIRTBYTE_VIRTUAL_MEDIA_SESSION_SECONDS: "${VIRTBYTE_VIRTUAL_MEDIA_SESSION_SECONDS:-14400}"
+    VIRTBYTE_HTTP_HOST: 127.0.0.1
+    VIRTBYTE_HTTP_PORT: "${HTTP_PORT:-8080}"
+    VIRTBYTE_PUBLIC_ORIGIN: "http://localhost:${HTTP_PORT:-8080}"
+    VIRTBYTE_LOG_LEVEL: "${VIRTBYTE_LOG_LEVEL:-INFO}"
+    # Polling the agents.
+    VIRTBYTE_NODE_CA: /etc/virtbyte/pki/ca.crt
+    VIRTBYTE_AGENT_CLIENT_CERT: /etc/virtbyte/pki/backend.crt
+    VIRTBYTE_AGENT_CLIENT_KEY: /etc/virtbyte/pki/backend.key
+    # Guided enrollment of "this server".
+    VIRTBYTE_NODE_ISSUER_CERT: /etc/virtbyte/pki/issuer.crt
+    VIRTBYTE_NODE_ISSUER_KEY: /etc/virtbyte/pki/issuer.key
+    VIRTBYTE_AGENT_CLIENT_CA: /etc/virtbyte/pki/ca.crt
+    VIRTBYTE_ENROLLMENT_CERT: /etc/virtbyte/pki/enrollment.crt
+    VIRTBYTE_ENROLLMENT_KEY: /etc/virtbyte/pki/enrollment.key
+    VIRTBYTE_ENROLLMENT_HOST: 127.0.0.1
+    VIRTBYTE_ENROLLMENT_PORT: "${ENROLLMENT_PORT:-8444}"
+    VIRTBYTE_ENROLLMENT_LOCAL_URL: "https://127.0.0.1:${ENROLLMENT_PORT:-8444}"
+    VIRTBYTE_AGENT_LOCAL_URL: "https://127.0.0.1:${AGENT_PORT:-8443}"
+    # Image uploads need bubblewrap, which a container cannot run: they stay off here.
+    VIRTBYTE_PROVISION_REQUIRES_KVM: "${VIRTBYTE_REQUIRE_KVM:-true}"
+  volumes:
+    # Only public certificates and the keys the backend uses; the root CA key stays out.
+    - "../.local/docker/backend-pki:/etc/virtbyte/pki:ro,z"
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    network_mode: host
+    restart: unless-stopped
+    command: [postgres, -c, listen_addresses=127.0.0.1, -p, "${POSTGRES_PORT:-55433}"]
+    environment:
+      PGPORT: "${POSTGRES_PORT:-55433}"
+      POSTGRES_USER: virtbyte
+      POSTGRES_DB: virtbyte
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run tools/docker.sh init}"
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U virtbyte -d virtbyte"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: [virtbyte-backend, migrate]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      network: host
+    restart: unless-stopped
+    command: [virtbyte-backend, serve]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, urllib.request; port = os.environ['VIRTBYTE_HTTP_PORT']; sys.exit(urllib.request.urlopen(f'http://127.0.0.1:{port}/readyz', timeout=3).status != 200)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # Starts once enrolled: tools/docker.sh adds the "node" profile when
+  # .local/docker/agent/enrollment.json exists.
+  agent:
+    <<: [*image, *hardened]
+    profiles: [node]
+    restart: unless-stopped
+    command: [virtbyte-agent, serve]
+    # Your UID owns the identity; libvirt's polkit rule admits members of its group.
+    user: "${VIRTBYTE_UID:?run tools/docker.sh init}:${LIBVIRT_GID:?run tools/docker.sh init}"
+    # The host's process and host-name views, so the agent reports this host.
+    pid: host
+    uts: host
+    environment:
+      VIRTBYTE_AGENT_LIBVIRT_URI: qemu:///system
+      VIRTBYTE_AGENT_HOST: 127.0.0.1
+      VIRTBYTE_AGENT_PORT: "${AGENT_PORT:-8443}"
+      VIRTBYTE_AGENT_STATE_DIR: /var/lib/virtbyte-agent
+      VIRTBYTE_AGENT_REQUIRE_KVM: "${VIRTBYTE_REQUIRE_KVM:-true}"
+      # Observe-only unless you opt in, one switch at a time, in .local/docker/compose.env.
+      VIRTBYTE_AGENT_ALLOW_VM_ACTIONS: "${VIRTBYTE_ALLOW_VM_ACTIONS:-false}"
+      VIRTBYTE_AGENT_ALLOW_PROVISIONING: "${VIRTBYTE_ALLOW_PROVISIONING:-false}"
+      VIRTBYTE_AGENT_APPROVED_STORAGE_POOLS: "${VIRTBYTE_APPROVED_STORAGE_POOLS:-}"
+      VIRTBYTE_AGENT_APPROVED_NETWORKS: "${VIRTBYTE_APPROVED_NETWORKS:-}"
+      VIRTBYTE_AGENT_ALLOW_FORCE_STOP: "${VIRTBYTE_ALLOW_FORCE_STOP:-false}"
+      VIRTBYTE_AGENT_ALLOW_CONSOLE: "${VIRTBYTE_ALLOW_CONSOLE:-false}"
+      VIRTBYTE_AGENT_ALLOW_ONLINE_OPS: "${VIRTBYTE_ALLOW_ONLINE_OPS:-false}"
+      VIRTBYTE_AGENT_ALLOW_BROWSER_ISO: "${VIRTBYTE_ALLOW_BROWSER_ISO:-false}"
+      VIRTBYTE_AGENT_BROWSER_ISO_MAX_SESSIONS: "${VIRTBYTE_AGENT_BROWSER_ISO_MAX_SESSIONS:-8}"
+      VIRTBYTE_AGENT_BROWSER_ISO_CHUNK_KIB: "${VIRTBYTE_AGENT_BROWSER_ISO_CHUNK_KIB:-256}"
+      VIRTBYTE_AGENT_BROWSER_ISO_CACHE_MIB: "${VIRTBYTE_AGENT_BROWSER_ISO_CACHE_MIB:-32}"
+      VIRTBYTE_AGENT_BROWSER_ISO_BUFFER_FRAMES: "${VIRTBYTE_AGENT_BROWSER_ISO_BUFFER_FRAMES:-4}"
+      VIRTBYTE_AGENT_BROWSER_ISO_READ_TIMEOUT_SECONDS: "${VIRTBYTE_AGENT_BROWSER_ISO_READ_TIMEOUT_SECONDS:-30}"
+      VIRTBYTE_AGENT_BROWSER_ISO_IDLE_TIMEOUT_SECONDS: "${VIRTBYTE_AGENT_BROWSER_ISO_IDLE_TIMEOUT_SECONDS:-600}"
+      VIRTBYTE_AGENT_ALLOW_SNAPSHOTS: "${VIRTBYTE_ALLOW_SNAPSHOTS:-false}"
+      VIRTBYTE_AGENT_ALLOW_VM_DELETION: "${VIRTBYTE_ALLOW_VM_DELETION:-false}"
+      VIRTBYTE_AGENT_ALLOW_RETAINED_CLEANUP: "${VIRTBYTE_ALLOW_RETAINED_CLEANUP:-false}"
+    volumes:
+      - "../.local/docker/agent:/var/lib/virtbyte-agent:rw,z"
+      # The directory, not the socket: it survives a libvirt restart replacing the socket.
+      # Never relabel it (no :z).
+      - type: bind
+        source: "${LIBVIRT_RUN_DIR:-/run/libvirt}"
+        target: /run/libvirt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/os-release
+        target: /etc/os-release
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  pgdata:

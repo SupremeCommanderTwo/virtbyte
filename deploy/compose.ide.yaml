@@ -1,0 +1,180 @@
+# Development stack for JetBrains IDE (Docker Compose run button or .run/ configurations).
+# Run `uv run python tools/dev_fixtures.py` once to initialize `.local/pki` and seed dev fixtures;
+# runs PostgreSQL, migrations, host agent, backend (local auth mode on 127.0.0.1:8000 with mTLS
+# polling), and the Next.js dev server (http://localhost:3000 with hot reload).
+#
+# Uses network_mode: host so local-mode backend stays bound to 127.0.0.1 (required by
+# BackendSettings when OIDC is off).
+
+name: virtbyte-ide
+
+x-backend: &backend
+  image: virtbyte:local
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    target: runtime
+    network: host
+  network_mode: host
+  user: "${VIRTBYTE_UID:-1000}:${VIRTBYTE_GID:-1000}"
+  environment:
+    VIRTBYTE_DATABASE_URL: postgresql+asyncpg://virtbyte:virtbyte-dev@127.0.0.1:5432/virtbyte
+    VIRTBYTE_AUTH_MODE: local
+    VIRTBYTE_VIRTUAL_MEDIA_ENABLED: "${VIRTBYTE_VIRTUAL_MEDIA_ENABLED:-true}"
+    VIRTBYTE_VIRTUAL_MEDIA_MAX_SESSIONS: "${VIRTBYTE_VIRTUAL_MEDIA_MAX_SESSIONS:-8}"
+    VIRTBYTE_VIRTUAL_MEDIA_SESSION_RATE_MIB: "${VIRTBYTE_VIRTUAL_MEDIA_SESSION_RATE_MIB:-10}"
+    VIRTBYTE_VIRTUAL_MEDIA_TOTAL_RATE_MIB: "${VIRTBYTE_VIRTUAL_MEDIA_TOTAL_RATE_MIB:-50}"
+    VIRTBYTE_VIRTUAL_MEDIA_BUFFER_FRAMES: "${VIRTBYTE_VIRTUAL_MEDIA_BUFFER_FRAMES:-4}"
+    VIRTBYTE_VIRTUAL_MEDIA_SESSION_SECONDS: "${VIRTBYTE_VIRTUAL_MEDIA_SESSION_SECONDS:-14400}"
+    VIRTBYTE_LOCAL_REQUIRE_LOGIN: "true"
+    VIRTBYTE_HTTP_HOST: 127.0.0.1
+    VIRTBYTE_HTTP_PORT: "8000"
+    VIRTBYTE_PUBLIC_ORIGIN: http://localhost:3000
+    VIRTBYTE_LOG_LEVEL: DEBUG
+    VIRTBYTE_PROVISION_REQUIRES_KVM: "false"
+    VIRTBYTE_COLLECTOR_INTERVAL_SECONDS: "5"
+    VIRTBYTE_NODE_CA: /etc/virtbyte/pki/ca.crt
+    VIRTBYTE_AGENT_CLIENT_CERT: /etc/virtbyte/pki/backend.crt
+    VIRTBYTE_AGENT_CLIENT_KEY: /etc/virtbyte/pki/backend.key
+    VIRTBYTE_NODE_ISSUER_CERT: /etc/virtbyte/pki/issuer.crt
+    VIRTBYTE_NODE_ISSUER_KEY: /etc/virtbyte/pki/issuer.key
+    VIRTBYTE_AGENT_CLIENT_CA: /etc/virtbyte/pki/ca.crt
+    VIRTBYTE_ENROLLMENT_CERT: /etc/virtbyte/pki/enrollment.crt
+    VIRTBYTE_ENROLLMENT_KEY: /etc/virtbyte/pki/enrollment.key
+    VIRTBYTE_ENROLLMENT_HOST: 127.0.0.1
+    VIRTBYTE_ENROLLMENT_PORT: "8444"
+    VIRTBYTE_ENROLLMENT_LOCAL_URL: https://127.0.0.1:8444
+    VIRTBYTE_AGENT_LOCAL_URL: https://127.0.0.1:8443
+  volumes:
+    - ../.local/pki:/etc/virtbyte/pki:ro,z
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    network_mode: host
+    restart: unless-stopped
+    command: [postgres, -c, listen_addresses=127.0.0.1, -p, "5432"]
+    environment:
+      POSTGRES_USER: virtbyte
+      POSTGRES_PASSWORD: virtbyte-dev
+      POSTGRES_DB: virtbyte
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U virtbyte -d virtbyte"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: [virtbyte-backend, migrate]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  agent:
+    image: virtbyte:local
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: runtime
+      network: host
+    network_mode: host
+    pid: host
+    uts: host
+    restart: unless-stopped
+    user: "${VIRTBYTE_UID:-1000}:${LIBVIRT_GID:-970}"
+    devices: [/dev/kvm:/dev/kvm:rw]
+    command: [virtbyte-agent, serve]
+    env_file:
+      - path: ../.local/ide.env
+        required: false
+    environment:
+      VIRTBYTE_AGENT_LIBVIRT_URI: qemu:///system
+      VIRTBYTE_AGENT_HOST: 127.0.0.1
+      VIRTBYTE_AGENT_PORT: "8443"
+      VIRTBYTE_AGENT_TLS_CERT: /etc/virtbyte/pki/agent.crt
+      VIRTBYTE_AGENT_TLS_KEY: /etc/virtbyte/pki/agent.key
+      VIRTBYTE_AGENT_TLS_CLIENT_CA: /etc/virtbyte/pki/ca.crt
+      VIRTBYTE_AGENT_NODE_ID: "01900000-0000-7000-8000-000000000101"
+      VIRTBYTE_AGENT_OPERATION_STATE_DIR: /var/lib/virtbyte-agent/operations
+      VIRTBYTE_AGENT_BACKUP_DIR: /var/lib/virtbyte-agent/backups
+      VIRTBYTE_AGENT_OVA_DIR: /var/lib/virtbyte-agent/ova
+      VIRTBYTE_AGENT_REQUIRE_KVM: "false"
+      VIRTBYTE_AGENT_ALLOW_VM_ACTIONS: "true"
+      VIRTBYTE_AGENT_ALLOW_FORCE_STOP: "true"
+      VIRTBYTE_AGENT_ALLOW_CONSOLE: "true"
+      VIRTBYTE_AGENT_ALLOW_SNAPSHOTS: "true"
+      VIRTBYTE_AGENT_ALLOW_BACKUPS: "true"
+      VIRTBYTE_AGENT_ALLOW_ONLINE_OPS: "true"
+      VIRTBYTE_AGENT_ALLOW_BROWSER_ISO: "true"
+      VIRTBYTE_AGENT_ALLOW_LIVE_MIGRATION: "true"
+      VIRTBYTE_AGENT_ALLOW_FAULT_TOLERANCE: "true"
+      VIRTBYTE_AGENT_ALLOW_VM_DELETION: "true"
+      VIRTBYTE_AGENT_ALLOW_RETAINED_CLEANUP: "true"
+      VIRTBYTE_AGENT_ALLOW_STORAGE_ADMIN: "true"
+      VIRTBYTE_AGENT_ALLOW_NETWORK_ADMIN: "true"
+      VIRTBYTE_AGENT_ALLOW_GUEST_AGENT: "true"
+      VIRTBYTE_AGENT_ALLOW_HOST_DEVICES: "true"
+      VIRTBYTE_AGENT_ALLOW_HOST_LIFECYCLE: "true"
+    volumes:
+      - ../.local/pki:/etc/virtbyte/pki:ro,z
+      - ../.local/ide-agent:/var/lib/virtbyte-agent:rw,z
+      - type: bind
+        source: "${LIBVIRT_RUN_DIR:-/run/libvirt}"
+        target: /run/libvirt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/os-release
+        target: /etc/os-release
+        read_only: true
+        bind:
+          create_host_path: false
+
+  backend:
+    <<: *backend
+    restart: unless-stopped
+    command: [virtbyte-backend, serve]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request, sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3).status != 200)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  frontend:
+    image: virtbyte-frontend:dev
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: frontend-dev
+      network: host
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      NEXT_DEV: "1"
+      VIRTBYTE_BACKEND_URL: http://127.0.0.1:8000
+    volumes:
+      - ../frontend:/src/frontend:z
+      - /src/frontend/node_modules
+      - /src/frontend/.next
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:

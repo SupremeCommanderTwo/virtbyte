@@ -1,0 +1,216 @@
+# Default values for Virtbyte Helm chart.
+# Variant 3A (default): K8s control plane + external native systemd hypervisor agents.
+# Variant 3B: set agentDaemonSet.enabled=true for converged KVM K8s worker nodes.
+# Variant 3C: set backend.replicaCount>=2 (+ RWX PVC when imageStorage.enabled=true).
+
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+backend:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/virtbyte/virtbyte-backend
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  publicOrigin: "https://virtbyte.example.com"
+  logLevel: INFO
+  logFormat: json
+  trustedProxies: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1"
+  collectorIntervalSeconds: 10.0
+  collectorTimeoutSeconds: 10.0
+  collectorConcurrency: 16
+  commandTimeoutSeconds: 60.0
+  virtualMediaEnabled: true
+  virtualMediaMaxSessions: 8
+  virtualMediaSessionRateMib: 10
+  virtualMediaTotalRateMib: 50
+  virtualMediaBufferFrames: 4
+  virtualMediaSessionSeconds: 14400
+  taskIntervalSeconds: 5.0
+  nodeSuspectSeconds: 30
+  nodeOfflineSeconds: 60
+  eventRetentionDays: 30
+  provisionRequiresKvm: true
+  imageSandboxMode: container
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/virtbyte/virtbyte-frontend
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+oidc:
+  issuer: "https://idp.example.com/realms/virtbyte"
+  clientId: "virtbyte"
+  clientSecret: ""
+  preset: "generic" # generic | keycloak | adfs
+  displayName: "Single Sign-On"
+  scopes: "openid profile"
+  adminGroups: ""
+  # Optional Secret name containing key OIDC_CLIENT_SECRET
+  existingSecret: ""
+
+secrets:
+  # Optional Secret name containing CSRF_SECRET, CONSOLE_SECRET, BACKUP_ENCRYPTION_KEY, POSTGRES_PASSWORD
+  existingSecret: ""
+  csrfSecret: ""
+  consoleSecret: ""
+  backupEncryptionKey: ""
+
+pki:
+  # Secret holding node-ca.crt, agent-client-ca.crt, issuer.crt, issuer.key,
+  # backend.crt, backend.key, enrollment.crt, enrollment.key (from tools/pki_bootstrap.py).
+  existingSecret: "virtbyte-pki"
+  enrollmentEnabled: true
+  enrollmentPublicUrl: "https://virtbyte.example.com:8444"
+
+enrollmentService:
+  enabled: true
+  type: LoadBalancer # LoadBalancer | NodePort | ClusterIP
+  port: 8444
+  nodePort: null
+  annotations: {}
+
+imageStorage:
+  enabled: true
+  existingClaim: ""
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce # Use ReadWriteMany when backend.replicaCount > 1
+  size: 20Gi
+
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: "17-bookworm"
+    pullPolicy: IfNotPresent
+  database: virtbyte
+  username: virtbyte
+  password: ""
+  storageClassName: ""
+  size: 20Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+
+externalDatabase:
+  host: ""
+  port: 5432
+  database: virtbyte
+  username: virtbyte
+  password: ""
+  existingSecret: "" # expects POSTGRES_PASSWORD or DATABASE_URL
+  sslMode: "require"
+
+ingress:
+  enabled: true
+  className: "nginx"
+  certManagerClusterIssuer: "" # e.g. letsencrypt-prod
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "1100m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "660"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "660"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+  hosts:
+    - host: virtbyte.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: virtbyte-tls
+      hosts:
+        - virtbyte.example.com
+
+# Variant 3B: deploy virtbyte-agent directly on labeled KVM Kubernetes worker nodes.
+agentDaemonSet:
+  enabled: false
+  image:
+    repository: ghcr.io/virtbyte/virtbyte-agent
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  port: 8443
+  libvirtUri: "qemu:///system"
+  libvirtRunDir: "/run/libvirt"
+  stateDirHostPath: "/var/lib/virtbyte-agent"
+  libvirtGid: 0
+  requireKvm: true
+  allowVmActions: false
+  allowProvisioning: false
+  approvedStoragePools: ""
+  approvedNetworks: ""
+  allowForceStop: false
+  allowConsole: false
+  allowSnapshots: false
+  allowBackups: false
+  allowOnlineOps: false
+  allowBrowserIso: false
+  browserIsoMaxSessions: 8
+  browserIsoChunkKib: 256
+  browserIsoCacheMib: 32
+  browserIsoBufferFrames: 4
+  browserIsoReadTimeoutSeconds: 30
+  browserIsoIdleTimeoutSeconds: 600
+  allowLiveMigration: false
+  allowStorageAdmin: false
+  allowNetworkAdmin: false
+  allowVmDeletion: false
+  allowRetainedCleanup: false
+  nodeSelector:
+    virtbyte.io/hypervisor: "true"
+  tolerations: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+pdb:
+  enabled: false
+  minAvailable: 1
+
+hpa:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 75
+
+monitoring:
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+  metricsAllowedHosts: "10.0.0.0/8,172.16.0.0/12,127.0.0.1"
+  # Optional Secret holding metrics.token
+  metricsSecretName: ""

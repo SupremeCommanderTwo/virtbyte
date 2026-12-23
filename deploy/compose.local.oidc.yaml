@@ -1,0 +1,29 @@
+# Keycloak development OIDC overlay for deploy/compose.local.yaml.
+# Generate the private realm first:
+#   uv run python tools/keycloak_dev.py
+# tools/docker.sh adds this file automatically when .local/docker/keycloak/virtbyte-realm.json exists.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    network_mode: host
+    restart: unless-stopped
+    command:
+      - start-dev
+      - --import-realm
+      - --http-host=127.0.0.1
+      - --http-port=${KEYCLOAK_PORT:-8180}
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-dev-admin-password}
+    volumes:
+      - "../.local/docker/keycloak:/opt/keycloak/data/import:ro,z"
+
+  backend:
+    environment:
+      VIRTBYTE_AUTH_MODE: oidc
+      VIRTBYTE_OIDC_ISSUER: "http://127.0.0.1:${KEYCLOAK_PORT:-8180}/realms/virtbyte"
+      VIRTBYTE_OIDC_CLIENT_ID: virtbyte
+      VIRTBYTE_CSRF_SECRET: "${VIRTBYTE_CSRF_SECRET:-dev-local-csrf-secret-change-me}"
+    depends_on:
+      keycloak:
+        condition: service_started

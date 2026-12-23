@@ -1,0 +1,46 @@
+[Unit]
+Description=Virtbyte control plane (API, task engine, collector)
+Documentation=https://example.invalid/virtbyte/docs/runbooks/operations.md
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=virtbyte
+Group=virtbyte
+EnvironmentFile=/etc/virtbyte/backend.env
+ExecStart=/opt/virtbyte/venv/bin/virtbyte-backend serve
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+UMask=0077
+
+# Image uploads and their sandboxed validation live here (VIRTBYTE_IMAGE_DIR).
+StateDirectory=virtbyte
+StateDirectoryMode=0700
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+# bubblewrap (image validation) needs unprivileged user namespaces, so do not set
+# RestrictNamespaces or PrivateUsers here.
+MemoryMax=2G
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target

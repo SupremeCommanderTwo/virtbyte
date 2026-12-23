@@ -1,0 +1,16 @@
+# External PostgreSQL override for deploy/compose.yaml.
+# Set VIRTBYTE_DATABASE_URL in deploy/.env to point at your external PostgreSQL
+# server, then launch with:
+#   docker compose -f deploy/compose.yaml -f deploy/compose.external-db.yaml --env-file deploy/.env up -d
+
+services:
+  postgres:
+    profiles: ["disabled"]
+
+  migrate:
+    depends_on: !reset []
+
+  backend:
+    depends_on: !override
+      migrate:
+        condition: service_completed_successfully

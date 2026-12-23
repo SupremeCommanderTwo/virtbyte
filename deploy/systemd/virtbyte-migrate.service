@@ -1,0 +1,20 @@
+[Unit]
+Description=Bring the Virtbyte database schema up to date (run on every upgrade)
+Wants=network-online.target
+After=network-online.target postgresql.service
+Before=virtbyte-backend.service
+
+[Service]
+Type=oneshot
+User=virtbyte
+Group=virtbyte
+EnvironmentFile=/etc/virtbyte/backend.env
+ExecStart=/opt/virtbyte/venv/bin/virtbyte-backend migrate
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=

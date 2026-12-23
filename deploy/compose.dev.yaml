@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: virtbyte
+      POSTGRES_PASSWORD: virtbyte-dev
+      POSTGRES_DB: virtbyte
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  frontend:
+    profiles: [frontend]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: frontend-dev
+      network: host
+    network_mode: host
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      NEXT_DEV: "1"
+      VIRTBYTE_BACKEND_URL: http://127.0.0.1:8000
+    volumes:
+      - ../frontend:/src/frontend:z
+      - /src/frontend/node_modules
+      - /src/frontend/.next
+volumes:
+  pgdata:

@@ -1,0 +1,23 @@
+[project]
+name = "virtbyte-agent"
+version = "0.1.0"
+description = "Per-host agent: mTLS API over libvirt"
+requires-python = ">=3.14"
+dependencies = [
+    "virtbyte-contracts",
+    "libvirtpy>=0.3.0",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "pydantic-settings>=2.6",
+    "psutil>=7.2.2",
+    "cryptography>=50.0.2",
+    "websockets>=17.4",
+    "httpx>=0.27",
+]
+[project.scripts]
+virtbyte-agent = "virtbyte_agent.cli:main"
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+[tool.hatch.build.targets.wheel]
+packages = ["src/virtbyte_agent"]

@@ -1,0 +1,60 @@
+# Adds Prometheus and Grafana. Combine with the main file:
+#   docker compose -f deploy/compose.yaml -f deploy/compose.monitoring.yaml \
+#     --env-file deploy/.env up -d
+#
+# Create the scrape token first (64 hex characters, never printed or committed):
+#   mkdir -p deploy/secrets && openssl rand -hex 32 > deploy/secrets/metrics.token
+#   chmod 0444 deploy/secrets/metrics.token   # a root-owned secret nobody can write
+# Both servers listen on loopback only; put authentication in front before exposing them.
+
+services:
+  backend:
+    environment:
+      VIRTBYTE_METRICS_TOKEN_FILE: /run/secrets/virtbyte_metrics_token
+      VIRTBYTE_METRICS_TOKEN_MOUNTED: "true"
+      VIRTBYTE_METRICS_ALLOWED_HOSTS: backend,localhost,127.0.0.1
+    # ``z`` relabels the file for SELinux hosts; other hosts ignore it.
+    volumes:
+      - ./secrets/metrics.token:/run/secrets/virtbyte_metrics_token:ro,z
+
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro,z
+      - ./secrets/metrics.token:/run/secrets/virtbyte_metrics_token:ro,z
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:${VIRTBYTE_PROMETHEUS_PORT:-59090}:9090"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on: [backend]
+
+  grafana:
+    image: grafana/grafana:13.3.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/virtbyte_grafana_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/datasource.yml:/etc/grafana/provisioning/datasources/virtbyte.yml:ro,z
+      - ./monitoring/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/virtbyte.yml:ro,z
+      - ./monitoring/grafana/virtbyte.json:/var/lib/virtbyte-dashboards/virtbyte.json:ro,z
+      - ./secrets/grafana.password:/run/secrets/virtbyte_grafana_password:ro,z
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:${VIRTBYTE_GRAFANA_PORT:-53000}:3000"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on: [prometheus]
+
+volumes:
+  prometheus-data:
+  grafana-data:

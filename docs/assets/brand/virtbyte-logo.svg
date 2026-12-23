@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Virtbyte</title>
+  <path fill="#006d75" d="M22 4h80l22 22v80a18 18 0 0 1-18 18H26L4 102V22A18 18 0 0 1 22 4Z"/>
+  <path fill="#ffffff" d="M24 28h23l19 43 12-27h23L77 98H54Z"/>
+  <path fill="#91efe2" d="M85 28h23l-5 12H80Z"/>
+</svg>

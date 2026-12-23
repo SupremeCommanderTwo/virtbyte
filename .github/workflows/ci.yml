@@ -1,0 +1,304 @@
+name: CI and releases
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql qemu-utils bubblewrap xorriso
+      - run: find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name bin | sort -V | tail -1 >> "$GITHUB_PATH"
+      - run: uv sync --frozen
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy --strict packages/
+      - run: uv run pytest --cov
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: uv sync --frozen
+      - run: pnpm -C frontend install --frozen-lockfile
+      - run: pnpm -C frontend gen:api && git diff --exit-code frontend/src/api
+      - run: pnpm -C frontend check
+      - run: pnpm -C frontend build
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/terraform-provider-virtbyte/go.mod
+          cache: false
+      - working-directory: tools/terraform-provider-virtbyte
+        run: go test ./...
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-yaml
+      - run: bash tools/validate_helm.sh
+
+  deploy-configuration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose stacks and shell scripts
+        run: |
+          docker compose -f deploy/compose.yaml --env-file deploy/.env.example config -q
+          docker compose -f deploy/compose.yaml -f deploy/compose.tls.yaml --env-file deploy/.env.example config -q
+          docker compose -f deploy/compose.yaml -f deploy/compose.external-db.yaml --env-file deploy/.env.example config -q
+          docker compose -f deploy/compose.yaml -f deploy/compose.monitoring.yaml --env-file deploy/.env.example config -q
+          docker compose -f deploy/compose.agent.yaml config -q
+          for script in deploy/os/*.sh tools/*.sh; do
+            bash -n "$script"
+          done
+      - name: Validate Prometheus rules
+        run: |
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v3.15.1 check rules /m/alerts.yml
+
+  release-version:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      image-prefix: ${{ steps.version.outputs.image-prefix }}
+    steps:
+      - id: version
+        name: Validate release tag and derive artifact identities
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Release tags must use vMAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "image-prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+  release-files:
+    needs: release-version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.release-version.outputs.version }}
+      IMAGE_PREFIX: ${{ needs.release-version.outputs.image-prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/terraform-provider-virtbyte/go.mod
+          cache: false
+      - uses: azure/setup-helm@v4
+      - name: Install native packaging and verification tools
+        run: |
+          curl -fsSL https://repo.goreleaser.com/apt/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/goreleaser.gpg
+          echo "deb [signed-by=/usr/share/keyrings/goreleaser.gpg] https://repo.goreleaser.com/apt/ /" | sudo tee /etc/apt/sources.list.d/goreleaser.list
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends nfpm rpm rpm2cpio cpio python3-yaml
+      - name: Build Python wheels and source distributions
+        run: |
+          bash tools/prepare_release.sh "$VERSION"
+          mkdir -p dist/release
+          uv build --all-packages --out-dir dist/release
+          for component in agent backend contracts; do
+            test -s "dist/release/virtbyte_${component}-${VERSION}-py3-none-any.whl"
+            test -s "dist/release/virtbyte_${component}-${VERSION}.tar.gz"
+          done
+      - name: Build and archive the static frontend
+        run: |
+          pnpm -C frontend install --frozen-lockfile
+          pnpm -C frontend build
+          tar -czf "dist/release/virtbyte-frontend-$VERSION.tar.gz" -C frontend/out .
+      - name: Build native control-plane and agent packages
+        run: bash tools/build_packages.sh --version "$VERSION" --skip-frontend-build --out-dir dist/release
+      - name: Verify native package contents and launchers
+        run: bash tools/verify_release_packages.sh dist/release "$VERSION"
+      - name: Build the Terraform client entrypoint
+        working-directory: tools/terraform-provider-virtbyte
+        run: |
+          go build -trimpath -ldflags "-X main.version=$VERSION" -o "$RUNNER_TEMP/terraform-provider-virtbyte" .
+          "$RUNNER_TEMP/terraform-provider-virtbyte" version
+          tar -czf "$GITHUB_WORKSPACE/dist/release/terraform-provider-virtbyte-$VERSION-linux-amd64.tar.gz" -C "$RUNNER_TEMP" terraform-provider-virtbyte
+      - name: Package the versioned Helm chart
+        run: |
+          chart="$RUNNER_TEMP/virtbyte-chart"
+          cp -a deploy/helm/virtbyte "$chart"
+          /usr/bin/python3 - "$chart/values.yaml" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          import yaml
+
+          path = Path(sys.argv[1])
+          values = yaml.safe_load(path.read_text())
+          for component, name in (("backend", "backend"), ("frontend", "frontend"), ("agentDaemonSet", "agent")):
+              values[component]["image"]["repository"] = f'{os.environ["IMAGE_PREFIX"]}-{name}'
+              values[component]["image"]["tag"] = os.environ["VERSION"]
+          path.write_text(yaml.safe_dump(values, sort_keys=False))
+          PY
+          CHART_DIR="$chart" bash tools/validate_helm.sh
+          helm package "$chart" --version "$VERSION" --app-version "$VERSION" --destination dist/release
+      - name: Upload release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/release/*
+          if-no-files-found: error
+
+  release-images:
+    needs: release-version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: backend
+            target: backend-runtime
+          - component: frontend
+            target: frontend-prod
+          - component: agent
+            target: agent-runtime
+          - component: local
+            target: runtime
+    env:
+      VERSION: ${{ needs.release-version.outputs.version }}
+      IMAGE_PREFIX: ${{ needs.release-version.outputs.image-prefix }}
+      COMPONENT: ${{ matrix.component }}
+      BUILD_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+      - name: Build image from the tagged checkout
+        run: |
+          bash tools/prepare_release.sh "$VERSION"
+          docker build -f deploy/Dockerfile --target "$BUILD_TARGET" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE_PREFIX-$COMPONENT:$VERSION" .
+      - name: Smoke-test image and component boundaries
+        run: |
+          image="$IMAGE_PREFIX-$COMPONENT:$VERSION"
+          case "$COMPONENT" in
+            backend)
+              docker run --rm "$image" virtbyte-backend --help >/dev/null
+              docker run --rm --entrypoint sh "$image" -ec '! command -v virtbyte-agent'
+              ;;
+            frontend)
+              docker run --rm --entrypoint sh "$image" -ec 'test -s /usr/share/nginx/html/index.html'
+              ;;
+            agent)
+              docker run --rm "$image" virtbyte-agent --help >/dev/null
+              docker run --rm --entrypoint sh "$image" -ec '! command -v virtbyte-backend'
+              ;;
+            local)
+              docker run --rm "$image" virtbyte-backend --help >/dev/null
+              docker run --rm "$image" virtbyte-agent --help >/dev/null
+              docker run --rm --entrypoint sh "$image" -ec 'test -s "$VIRTBYTE_FRONTEND_DIR/index.html"'
+              ;;
+          esac
+      - name: Save tested image for publishing
+        run: |
+          mkdir -p dist/images
+          docker save "$IMAGE_PREFIX-$COMPONENT:$VERSION" | gzip -1 > "dist/images/$COMPONENT.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-image-${{ matrix.component }}
+          path: dist/images/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: [python, frontend, terraform, helm, deploy-configuration, release-version, release-files, release-images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.release-version.outputs.version }}
+      IMAGE_PREFIX: ${{ needs.release-version.outputs.image-prefix }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Prepare or resume the draft release
+        id: release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/release-state"; then
+            if [[ "$(cat "$RUNNER_TEMP/release-state")" == false ]]; then
+              echo "Release $GITHUB_REF_NAME is already published."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.release.outputs.publish == 'true'
+        with:
+          name: release-files
+          path: dist/release
+      - uses: actions/download-artifact@v4
+        if: steps.release.outputs.publish == 'true'
+        with:
+          pattern: release-image-*
+          path: dist/images
+          merge-multiple: true
+      - name: Publish tested container images
+        if: steps.release.outputs.publish == 'true'
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for component in backend frontend agent local; do
+            docker load -i "dist/images/$component.tar.gz"
+            image="$IMAGE_PREFIX-$component:$VERSION"
+            docker push "$image"
+            echo "$image" >> dist/release/containers.txt
+            docker image rm "$image"
+          done
+      - name: Publish GitHub release with checksums
+        if: steps.release.outputs.publish == 'true'
+        run: |
+          (cd dist/release && sha256sum -- * > SHA256SUMS)
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber dist/release/*
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

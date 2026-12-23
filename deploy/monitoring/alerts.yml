@@ -1,0 +1,51 @@
+groups:
+  - name: virtbyte
+    rules:
+      - alert: VirtbyteBackendDown
+        expr: up{job="virtbyte-backend"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The backend or its database snapshot is not answering scrapes.
+      - alert: VirtbyteNodeOffline
+        expr: virtbyte_nodes{state="offline"} > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: A node has been silent past the offline threshold.
+      - alert: VirtbyteNodeSuspect
+        expr: virtbyte_nodes{state="suspect"} > 0
+        for: 10m
+        labels: {severity: info}
+        annotations:
+          summary: A node has been suspect for ten minutes.
+      - alert: VirtbyteTaskNeedsOperator
+        expr: virtbyte_tasks_recovery_required > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: A task is held for operator recovery; it will not run until reviewed.
+      - alert: VirtbyteTaskStuck
+        expr: virtbyte_task_oldest_active_age_seconds > 900
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: The oldest unfinished task is more than 15 minutes old.
+      - alert: VirtbyteExpiredLeases
+        expr: virtbyte_task_expired_leases > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Running tasks have expired leases; the task engine may be stopped.
+      - alert: VirtbyteServerErrors
+        expr: sum(rate(virtbyte_http_requests_total{status_class="5xx"}[5m])) > 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: The API is answering more than 0.1 server errors per second.
+      - alert: VirtbyteSlowResponses
+        expr: histogram_quantile(0.95, sum by (le) (rate(virtbyte_http_response_duration_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: The 95th percentile API response time is above two seconds.

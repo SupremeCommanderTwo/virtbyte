@@ -1,0 +1,57 @@
+name: virtbyte-control-plane
+arch: ${VIRTBYTE_ARCH:-amd64}
+platform: linux
+version: ${VIRTBYTE_VERSION:-0.1.0}
+section: admin
+priority: optional
+maintainer: Virtbyte Maintainers <ops@virtbyte.invalid>
+description: Virtbyte KVM/QEMU control plane (API, task engine, collector, static frontend)
+overrides:
+  deb:
+    depends:
+      - python3.14
+      - qemu-utils | qemu-img
+      - bubblewrap
+      - xorriso
+      - util-linux
+  rpm:
+    depends:
+      - python3.14
+      - qemu-img
+      - bubblewrap
+      - xorriso
+      - util-linux
+contents:
+  - src: ${STAGE_DIR}/venv/
+    dst: /opt/virtbyte/venv/
+    type: tree
+  - src: ${STAGE_DIR}/frontend/
+    dst: /opt/virtbyte/frontend/
+    type: tree
+  - src: deploy/systemd/virtbyte-backend.service
+    dst: /lib/systemd/system/virtbyte-backend.service
+    file_info:
+      mode: 0644
+  - src: deploy/systemd/virtbyte-migrate.service
+    dst: /lib/systemd/system/virtbyte-migrate.service
+    file_info:
+      mode: 0644
+  - src: deploy/examples/backend.env
+    dst: /etc/virtbyte/backend.env
+    type: config|noreplace
+    file_info:
+      mode: 0640
+  - src: tools/pki_bootstrap.py
+    dst: /usr/share/virtbyte/tools/pki_bootstrap.py
+    file_info:
+      mode: 0755
+  - src: tools/pki_types.py
+    dst: /usr/share/virtbyte/tools/pki_types.py
+    file_info:
+      mode: 0644
+  - src: deploy/nginx/plain-os.conf
+    dst: /usr/share/doc/virtbyte/nginx-plain-os.conf
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: deploy/os/postinstall-control-plane.sh

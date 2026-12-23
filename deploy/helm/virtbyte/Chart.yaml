@@ -1,0 +1,6 @@
+apiVersion: v2
+name: virtbyte
+description: Virtbyte KVM/QEMU control plane (backend, static Nginx UI, PostgreSQL, and optional hypervisor agent DaemonSet)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

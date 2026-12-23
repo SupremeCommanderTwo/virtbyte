@@ -1,0 +1,68 @@
+[project]
+name = "virtbyte"
+version = "0.1.0"
+description = "Virtualization control plane on libvirt"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+virtbyte-contracts = { workspace = true }
+virtbyte-agent = { workspace = true }
+virtbyte-backend = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "pytest>=8", "pytest-asyncio>=0.24", "httpx>=0.27", "ruff>=0.8", "mypy>=1.13",
+  "cryptography>=43", "pytest-cov>=6", "types-authlib", "types-psutil", "python-multipart>=0.0.20", "asyncpg-stubs", "virtbyte-contracts", "virtbyte-agent", "virtbyte-backend",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W", "I", "UP", "B", "SIM", "RET", "N", "A", "PLW2901", "RUF",
+    "PERF", "ARG", "PIE", "ASYNC", "S", "D213",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["virtbyte_agent", "virtbyte_backend", "virtbyte_contracts"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "ASYNC110", "ARG002", "ARG003"]  # Test doubles implement fixed production signatures.
+"tests/**" = ["S", "ARG002", "ARG003"]
+
+[tool.mypy]
+strict = true
+warn_unreachable = true
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+files = ["packages", "tests", "tools"]
+explicit_package_bases = true
+mypy_path = [
+    "packages/contracts/src", "packages/agent/src", "packages/backend/src", "tools",
+    "packages/backend/tests/helpers",
+]
+exclude = ["/\\.venv/", "/node_modules/"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests", "packages"]
+pythonpath = ["tools", "packages/backend/tests/helpers"]
+addopts = "-ra --strict-markers --import-mode=importlib"
+filterwarnings = ["error::ResourceWarning"]
+
+[tool.coverage.run]
+source = ["virtbyte_contracts", "virtbyte_agent", "virtbyte_backend", "tools"]
+# Alembic executes env.py through its own loader, which coverage does not trace.
+omit = ["*/migrations/env.py"]
+
+[tool.coverage.report]
+fail_under = 97
+show_missing = true
+skip_covered = true

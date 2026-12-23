@@ -1,0 +1,120 @@
+# Production-shaped stack: PostgreSQL, a one-shot migration, backend, and static frontend.
+#
+#   cp deploy/.env.example deploy/.env       # then fill it in
+#   uv run python tools/pki_bootstrap.py --out deploy/pki --enrollment-host virtbyte.example.com
+#   docker compose -f deploy/compose.yaml --env-file deploy/.env up -d
+#
+# Add auto-TLS edge termination with Caddy:
+#   docker compose -f deploy/compose.yaml -f deploy/compose.tls.yaml --env-file deploy/.env up -d
+#
+# Image validation uses container-mode Landlock + seccomp-bpf + prlimit without needing
+# unprivileged user namespaces inside Docker/Podman. Agents run per hypervisor host
+# natively under systemd or via deploy/compose.agent.yaml.
+
+x-backend: &backend
+  image: ${VIRTBYTE_BACKEND_IMAGE:-${VIRTBYTE_IMAGE:-virtbyte-backend:local}}
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    target: backend-runtime
+    network: host
+  restart: unless-stopped
+  environment: &backend-environment
+    VIRTBYTE_DATABASE_URL: ${VIRTBYTE_DATABASE_URL:-postgresql+asyncpg://virtbyte:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres/virtbyte}
+    VIRTBYTE_AUTH_MODE: oidc
+    VIRTBYTE_VIRTUAL_MEDIA_ENABLED: "${VIRTBYTE_VIRTUAL_MEDIA_ENABLED:-true}"
+    VIRTBYTE_VIRTUAL_MEDIA_MAX_SESSIONS: "${VIRTBYTE_VIRTUAL_MEDIA_MAX_SESSIONS:-8}"
+    VIRTBYTE_VIRTUAL_MEDIA_SESSION_RATE_MIB: "${VIRTBYTE_VIRTUAL_MEDIA_SESSION_RATE_MIB:-10}"
+    VIRTBYTE_VIRTUAL_MEDIA_TOTAL_RATE_MIB: "${VIRTBYTE_VIRTUAL_MEDIA_TOTAL_RATE_MIB:-50}"
+    VIRTBYTE_VIRTUAL_MEDIA_BUFFER_FRAMES: "${VIRTBYTE_VIRTUAL_MEDIA_BUFFER_FRAMES:-4}"
+    VIRTBYTE_VIRTUAL_MEDIA_SESSION_SECONDS: "${VIRTBYTE_VIRTUAL_MEDIA_SESSION_SECONDS:-14400}"
+    VIRTBYTE_PUBLIC_ORIGIN: ${VIRTBYTE_PUBLIC_ORIGIN:?set the https origin users reach}
+    VIRTBYTE_OIDC_ISSUER: ${VIRTBYTE_OIDC_ISSUER:?set the OIDC issuer URL}
+    VIRTBYTE_OIDC_CLIENT_ID: ${VIRTBYTE_OIDC_CLIENT_ID:?set the OIDC client id}
+    VIRTBYTE_OIDC_CLIENT_SECRET: ${VIRTBYTE_OIDC_CLIENT_SECRET:-}
+    VIRTBYTE_CSRF_SECRET: ${VIRTBYTE_CSRF_SECRET:?set a random CSRF signing secret}
+    VIRTBYTE_CONSOLE_SECRET: ${VIRTBYTE_CONSOLE_SECRET:-}
+    VIRTBYTE_BACKUP_ENCRYPTION_KEY: ${VIRTBYTE_BACKUP_ENCRYPTION_KEY:-}
+    VIRTBYTE_LOG_FORMAT: json
+    VIRTBYTE_TRUSTED_PROXIES: ${VIRTBYTE_TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,10.0.0.0/8}
+    VIRTBYTE_IMAGE_DIR: ${VIRTBYTE_IMAGE_DIR:-/var/lib/virtbyte/images}
+    VIRTBYTE_IMAGE_SANDBOX_MODE: ${VIRTBYTE_IMAGE_SANDBOX_MODE:-container}
+    VIRTBYTE_NODE_CA: /etc/virtbyte/pki/node-ca.crt
+    VIRTBYTE_AGENT_CLIENT_CERT: /etc/virtbyte/pki/backend.crt
+    VIRTBYTE_AGENT_CLIENT_KEY: /etc/virtbyte/pki/backend.key
+    VIRTBYTE_NODE_ISSUER_CERT: /etc/virtbyte/pki/issuer.crt
+    VIRTBYTE_NODE_ISSUER_KEY: /etc/virtbyte/pki/issuer.key
+    VIRTBYTE_AGENT_CLIENT_CA: /etc/virtbyte/pki/agent-client-ca.crt
+    VIRTBYTE_ENROLLMENT_CERT: /etc/virtbyte/pki/enrollment.crt
+    VIRTBYTE_ENROLLMENT_KEY: /etc/virtbyte/pki/enrollment.key
+    VIRTBYTE_ENROLLMENT_HOST: 0.0.0.0
+    VIRTBYTE_ENROLLMENT_PORT: "${VIRTBYTE_ENROLLMENT_PORT:-8444}"
+    VIRTBYTE_ENROLLMENT_PUBLIC_URL: ${VIRTBYTE_ENROLLMENT_PUBLIC_URL:-}
+  volumes:
+    - "${VIRTBYTE_PKI_DIR:-./pki}:/etc/virtbyte/pki:ro,z"
+    - "images:/var/lib/virtbyte/images"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: virtbyte
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: virtbyte
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U virtbyte -d virtbyte"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["virtbyte-backend", "migrate"]
+
+  backend:
+    <<: *backend
+    command: ["virtbyte-backend", "serve"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${VIRTBYTE_PORT:-8000}:8000"
+      - "0.0.0.0:${VIRTBYTE_ENROLLMENT_PORT:-8444}:8444"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3).status != 200)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  frontend:
+    image: ${VIRTBYTE_FRONTEND_IMAGE:-virtbyte-frontend:prod}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: frontend-prod
+      network: host
+    restart: unless-stopped
+    environment:
+      VIRTBYTE_BACKEND_UPSTREAM: backend:8000
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports: ["127.0.0.1:${VIRTBYTE_FRONTEND_PORT:-8080}:80"]
+
+volumes:
+  pgdata:
+  images:

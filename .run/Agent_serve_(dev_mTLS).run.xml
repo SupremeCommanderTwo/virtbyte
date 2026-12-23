@@ -1,0 +1,27 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Agent: serve (dev mTLS)" folderName="Run" type="PythonConfigurationType" factoryName="Python">
+    <module name="virtbyte" />
+    <option name="ENV_FILES" value="" />
+    <envs>
+      <env name="VIRTBYTE_AGENT_TLS_CERT" value="$PROJECT_DIR$/.local/pki/agent.crt" />
+      <env name="VIRTBYTE_AGENT_TLS_KEY" value="$PROJECT_DIR$/.local/pki/agent.key" />
+      <env name="VIRTBYTE_AGENT_TLS_CLIENT_CA" value="$PROJECT_DIR$/.local/pki/ca.crt" />
+      <env name="VIRTBYTE_AGENT_LIBVIRT_URI" value="qemu:///system" />
+    </envs>
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="PARENT_ENVS" value="true" />
+    <option name="SDK_HOME" value="" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="IS_MODULE_SDK" value="true" />
+    <option name="ADD_CONTENT_ROOTS" value="true" />
+    <option name="ADD_SOURCE_ROOTS" value="true" />
+    <option name="SCRIPT_NAME" value="virtbyte_agent" />
+    <option name="PARAMETERS" value="serve" />
+    <option name="SHOW_COMMAND_LINE" value="false" />
+    <option name="EMULATE_TERMINAL" value="false" />
+    <option name="MODULE_MODE" value="true" />
+    <option name="REDIRECT_INPUT" value="false" />
+    <option name="INPUT_FILE" value="" />
+    <method v="2" />
+  </configuration>
+</component>

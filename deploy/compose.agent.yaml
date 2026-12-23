@@ -1,0 +1,74 @@
+# Standalone production Compose file for a containerized hypervisor agent (Variant 2B).
+# Run directly on a Linux KVM host with rootful Docker/Podman:
+#   1. Enroll once:
+#        docker compose -f deploy/compose.agent.yaml run --rm agent \
+#          virtbyte-agent enroll --endpoint https://virtbyte.example.com:8444 \
+#          --server-pin sha256:<PIN> --state-dir /var/lib/virtbyte-agent
+#   2. Start daemon:
+#        docker compose -f deploy/compose.agent.yaml up -d
+#
+# On enforcing Fedora/RHEL SELinux hosts, install the peer policy once:
+#   sudo semodule -i deploy/selinux/virtbyte-libvirt-peer.cil
+
+services:
+  agent:
+    image: ${VIRTBYTE_AGENT_IMAGE:-${VIRTBYTE_IMAGE:-virtbyte-agent:local}}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: agent-runtime
+      network: host
+    restart: unless-stopped
+    command: ["virtbyte-agent", "serve"]
+    network_mode: host
+    pid: host
+    uts: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    user: "${VIRTBYTE_AGENT_UID:-0}:${LIBVIRT_GID:-0}"
+    devices:
+      - "${KVM_DEVICE:-/dev/kvm}:/dev/kvm:rw"
+    environment:
+      VIRTBYTE_AGENT_LIBVIRT_URI: "${VIRTBYTE_AGENT_LIBVIRT_URI:-qemu:///system}"
+      VIRTBYTE_AGENT_HOST: "${VIRTBYTE_AGENT_HOST:-0.0.0.0}"
+      VIRTBYTE_AGENT_PORT: "${VIRTBYTE_AGENT_PORT:-8443}"
+      VIRTBYTE_AGENT_STATE_DIR: /var/lib/virtbyte-agent
+      VIRTBYTE_AGENT_REQUIRE_KVM: "${VIRTBYTE_AGENT_REQUIRE_KVM:-true}"
+      VIRTBYTE_AGENT_ALLOW_VM_ACTIONS: "${VIRTBYTE_AGENT_ALLOW_VM_ACTIONS:-false}"
+      VIRTBYTE_AGENT_ALLOW_PROVISIONING: "${VIRTBYTE_AGENT_ALLOW_PROVISIONING:-false}"
+      VIRTBYTE_AGENT_APPROVED_STORAGE_POOLS: "${VIRTBYTE_AGENT_APPROVED_STORAGE_POOLS:-}"
+      VIRTBYTE_AGENT_APPROVED_NETWORKS: "${VIRTBYTE_AGENT_APPROVED_NETWORKS:-}"
+      VIRTBYTE_AGENT_ALLOW_FORCE_STOP: "${VIRTBYTE_AGENT_ALLOW_FORCE_STOP:-false}"
+      VIRTBYTE_AGENT_ALLOW_CONSOLE: "${VIRTBYTE_AGENT_ALLOW_CONSOLE:-false}"
+      VIRTBYTE_AGENT_ALLOW_SNAPSHOTS: "${VIRTBYTE_AGENT_ALLOW_SNAPSHOTS:-false}"
+      VIRTBYTE_AGENT_ALLOW_BACKUPS: "${VIRTBYTE_AGENT_ALLOW_BACKUPS:-false}"
+      VIRTBYTE_AGENT_ALLOW_ONLINE_OPS: "${VIRTBYTE_AGENT_ALLOW_ONLINE_OPS:-false}"
+      VIRTBYTE_AGENT_ALLOW_BROWSER_ISO: "${VIRTBYTE_AGENT_ALLOW_BROWSER_ISO:-false}"
+      VIRTBYTE_AGENT_BROWSER_ISO_MAX_SESSIONS: "${VIRTBYTE_AGENT_BROWSER_ISO_MAX_SESSIONS:-8}"
+      VIRTBYTE_AGENT_BROWSER_ISO_CHUNK_KIB: "${VIRTBYTE_AGENT_BROWSER_ISO_CHUNK_KIB:-256}"
+      VIRTBYTE_AGENT_BROWSER_ISO_CACHE_MIB: "${VIRTBYTE_AGENT_BROWSER_ISO_CACHE_MIB:-32}"
+      VIRTBYTE_AGENT_BROWSER_ISO_BUFFER_FRAMES: "${VIRTBYTE_AGENT_BROWSER_ISO_BUFFER_FRAMES:-4}"
+      VIRTBYTE_AGENT_BROWSER_ISO_READ_TIMEOUT_SECONDS: "${VIRTBYTE_AGENT_BROWSER_ISO_READ_TIMEOUT_SECONDS:-30}"
+      VIRTBYTE_AGENT_BROWSER_ISO_IDLE_TIMEOUT_SECONDS: "${VIRTBYTE_AGENT_BROWSER_ISO_IDLE_TIMEOUT_SECONDS:-600}"
+      VIRTBYTE_AGENT_ALLOW_LIVE_MIGRATION: "${VIRTBYTE_AGENT_ALLOW_LIVE_MIGRATION:-false}"
+      VIRTBYTE_AGENT_ALLOW_STORAGE_ADMIN: "${VIRTBYTE_AGENT_ALLOW_STORAGE_ADMIN:-false}"
+      VIRTBYTE_AGENT_ALLOW_NETWORK_ADMIN: "${VIRTBYTE_AGENT_ALLOW_NETWORK_ADMIN:-false}"
+      VIRTBYTE_AGENT_ALLOW_VM_DELETION: "${VIRTBYTE_AGENT_ALLOW_VM_DELETION:-false}"
+      VIRTBYTE_AGENT_ALLOW_RETAINED_CLEANUP: "${VIRTBYTE_AGENT_ALLOW_RETAINED_CLEANUP:-false}"
+    volumes:
+      - "${VIRTBYTE_AGENT_STATE_DIR:-/var/lib/virtbyte-agent}:/var/lib/virtbyte-agent:rw,z"
+      # Bind directory (not socket file) without :z so restarts/modular libvirt sockets survive.
+      - type: bind
+        source: "${LIBVIRT_RUN_DIR:-/run/libvirt}"
+        target: /run/libvirt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/os-release
+        target: /etc/os-release
+        read_only: true
+        bind:
+          create_host_path: false

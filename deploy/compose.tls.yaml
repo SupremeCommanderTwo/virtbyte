@@ -1,0 +1,29 @@
+# Optional auto-TLS overlay for deploy/compose.yaml using Caddy.
+# Usage:
+#   docker compose -f deploy/compose.yaml -f deploy/compose.tls.yaml --env-file deploy/.env up -d
+# Set VIRTBYTE_DOMAIN and ACME_EMAIL in deploy/.env (or use TLS_CERT_FILE/TLS_KEY_FILE
+# by mounting a custom Caddyfile).
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      VIRTBYTE_DOMAIN: ${VIRTBYTE_DOMAIN:?set VIRTBYTE_DOMAIN for auto-TLS}
+      ACME_EMAIL: ${ACME_EMAIL:-ops@example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_started
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "virtbyte.fullname" . }}-backend
+  labels:
+    {{- include "virtbyte.labels" . | nindent 4 }}
+data:
+  VIRTBYTE_AUTH_MODE: "oidc"
+  VIRTBYTE_HTTP_HOST: "0.0.0.0"
+  VIRTBYTE_HTTP_PORT: "8000"
+  VIRTBYTE_PUBLIC_ORIGIN: {{ .Values.backend.publicOrigin | quote }}
+  VIRTBYTE_OIDC_ISSUER: {{ .Values.oidc.issuer | quote }}
+  VIRTBYTE_OIDC_CLIENT_ID: {{ .Values.oidc.clientId | quote }}
+  VIRTBYTE_OIDC_PRESET: {{ .Values.oidc.preset | quote }}
+  VIRTBYTE_OIDC_DISPLAY_NAME: {{ .Values.oidc.displayName | quote }}
+  VIRTBYTE_OIDC_SCOPES: {{ .Values.oidc.scopes | quote }}
+  VIRTBYTE_OIDC_ADMIN_GROUPS: {{ .Values.oidc.adminGroups | quote }}
+  VIRTBYTE_LOG_LEVEL: {{ .Values.backend.logLevel | quote }}
+  VIRTBYTE_LOG_FORMAT: {{ .Values.backend.logFormat | quote }}
+  VIRTBYTE_TRUSTED_PROXIES: {{ .Values.backend.trustedProxies | quote }}
+  VIRTBYTE_COLLECTOR_INTERVAL_SECONDS: {{ .Values.backend.collectorIntervalSeconds | quote }}
+  VIRTBYTE_COLLECTOR_TIMEOUT_SECONDS: {{ .Values.backend.collectorTimeoutSeconds | quote }}
+  VIRTBYTE_COLLECTOR_CONCURRENCY: {{ .Values.backend.collectorConcurrency | quote }}
+  VIRTBYTE_COMMAND_TIMEOUT_SECONDS: {{ .Values.backend.commandTimeoutSeconds | quote }}
+  VIRTBYTE_VIRTUAL_MEDIA_ENABLED: {{ .Values.backend.virtualMediaEnabled | quote }}
+  VIRTBYTE_VIRTUAL_MEDIA_MAX_SESSIONS: {{ .Values.backend.virtualMediaMaxSessions | quote }}
+  VIRTBYTE_VIRTUAL_MEDIA_SESSION_RATE_MIB: {{ .Values.backend.virtualMediaSessionRateMib | quote }}
+  VIRTBYTE_VIRTUAL_MEDIA_TOTAL_RATE_MIB: {{ .Values.backend.virtualMediaTotalRateMib | quote }}
+  VIRTBYTE_VIRTUAL_MEDIA_BUFFER_FRAMES: {{ .Values.backend.virtualMediaBufferFrames | quote }}
+  VIRTBYTE_VIRTUAL_MEDIA_SESSION_SECONDS: {{ .Values.backend.virtualMediaSessionSeconds | quote }}
+  VIRTBYTE_TASK_INTERVAL_SECONDS: {{ .Values.backend.taskIntervalSeconds | quote }}
+  VIRTBYTE_NODE_SUSPECT_SECONDS: {{ .Values.backend.nodeSuspectSeconds | quote }}
+  VIRTBYTE_NODE_OFFLINE_SECONDS: {{ .Values.backend.nodeOfflineSeconds | quote }}
+  VIRTBYTE_EVENT_RETENTION_DAYS: {{ .Values.backend.eventRetentionDays | quote }}
+  VIRTBYTE_PROVISION_REQUIRES_KVM: {{ .Values.backend.provisionRequiresKvm | quote }}
+  VIRTBYTE_IMAGE_SANDBOX_MODE: {{ .Values.backend.imageSandboxMode | quote }}
+{{- if .Values.imageStorage.enabled }}
+  VIRTBYTE_IMAGE_DIR: "/var/lib/virtbyte/image-volume/store"
+{{- end }}
+{{- if .Values.pki.existingSecret }}
+  VIRTBYTE_NODE_CA: "/etc/virtbyte/pki/node-ca.crt"
+  VIRTBYTE_AGENT_CLIENT_CERT: "/etc/virtbyte/pki/backend.crt"
+  VIRTBYTE_AGENT_CLIENT_KEY: "/etc/virtbyte/pki/backend.key"
+{{- if .Values.pki.enrollmentEnabled }}
+  VIRTBYTE_NODE_ISSUER_CERT: "/etc/virtbyte/pki/issuer.crt"
+  VIRTBYTE_NODE_ISSUER_KEY: "/etc/virtbyte/pki/issuer.key"
+  VIRTBYTE_AGENT_CLIENT_CA: "/etc/virtbyte/pki/agent-client-ca.crt"
+  VIRTBYTE_ENROLLMENT_CERT: "/etc/virtbyte/pki/enrollment.crt"
+  VIRTBYTE_ENROLLMENT_KEY: "/etc/virtbyte/pki/enrollment.key"
+  VIRTBYTE_ENROLLMENT_HOST: "0.0.0.0"
+  VIRTBYTE_ENROLLMENT_PORT: "8444"
+{{- if .Values.pki.enrollmentPublicUrl }}
+  VIRTBYTE_ENROLLMENT_PUBLIC_URL: {{ .Values.pki.enrollmentPublicUrl | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.monitoring.metricsSecretName }}
+  VIRTBYTE_METRICS_TOKEN_FILE: "/etc/virtbyte/metrics/metrics.token"
+  VIRTBYTE_METRICS_TOKEN_MOUNTED: "true"
+  VIRTBYTE_METRICS_ALLOWED_HOSTS: {{ .Values.monitoring.metricsAllowedHosts | quote }}
+{{- end }}

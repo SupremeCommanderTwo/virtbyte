@@ -1,0 +1,17 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$VIRTBYTE_DOMAIN} {
+	request_body {
+		max_size 1100MB
+	}
+
+	reverse_proxy frontend:80 {
+		header_up X-Forwarded-Proto {scheme}
+		transport http {
+			response_header_timeout 660s
+			read_timeout 660s
+		}
+	}
+}

@@ -1,0 +1,20 @@
+Virtbyte has been deployed to namespace {{ .Release.Namespace }}.
+
+1. UI / API endpoint:
+   {{ .Values.backend.publicOrigin }}
+
+2. Agent enrollment listener (TLS :{{ .Values.enrollmentService.port }}):
+{{- if and .Values.enrollmentService.enabled .Values.pki.enrollmentEnabled }}
+   Service: {{ include "virtbyte.fullname" . }}-enrollment ({{ .Values.enrollmentService.type }})
+   Public URL: {{ .Values.pki.enrollmentPublicUrl }}
+{{- else }}
+   Enrollment listener or service is disabled in values.yaml.
+{{- end }}
+
+3. Agent placement mode:
+{{- if .Values.agentDaemonSet.enabled }}
+   Variant 3B (DaemonSet): agents scheduled onto nodes matching {{ .Values.agentDaemonSet.nodeSelector | toJson }}.
+   Enroll each DaemonSet pod/host once by executing `virtbyte-agent enroll` inside the pod or on the host state directory.
+{{- else }}
+   Variant 3A (External systemd): install `virtbyte-agent` on each KVM host and enroll against {{ .Values.pki.enrollmentPublicUrl }}.
+{{- end }}

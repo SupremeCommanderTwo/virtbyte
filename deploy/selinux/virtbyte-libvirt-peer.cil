@@ -1,0 +1,14 @@
+; Fedora modular libvirt: server-side identification of a local Docker client.
+; Docker host-PID containers run as spc_t. Each libvirt daemon verifies UNIX peer
+; credentials using /proc/<peer-pid>/stat, whose task directories/files inherit that type.
+; The agent reaches three daemons: virtqemud (domains, host), virtnetworkd (networks) and
+; virtstoraged (pools). Without the virtnetworkd rule its network list comes back empty.
+; Observed AVCs require only directory search and file open/read. These rules are
+; type-scoped (all spc_t files), not restricted to a pathname or one container.
+; They grant no writes, execution, ptrace, signals, or new client socket access.
+(allow virtqemud_t spc_t (dir (search)))
+(allow virtqemud_t spc_t (file (open read)))
+(allow virtnetworkd_t spc_t (dir (search)))
+(allow virtnetworkd_t spc_t (file (open read)))
+(allow virtstoraged_t spc_t (dir (search)))
+(allow virtstoraged_t spc_t (file (open read)))

@@ -1,0 +1,48 @@
+[Unit]
+Description=Virtbyte host agent (mTLS API over libvirt)
+Documentation=https://example.invalid/virtbyte/docs/runbooks/operations.md
+Wants=network-online.target libvirtd.service
+After=network-online.target libvirtd.service
+
+[Service]
+Type=simple
+User=virtbyte-agent
+Group=virtbyte-agent
+# Read access to libvirt's socket; with guest actions enabled it also needs write
+# access, which the host's libvirt policy grants to this group.
+SupplementaryGroups=libvirt
+EnvironmentFile=/etc/virtbyte/agent.env
+ExecStart=/opt/virtbyte/agent-venv/bin/virtbyte-agent serve
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+UMask=0077
+
+# The enrolled identity, the command journal and the image cache.
+StateDirectory=virtbyte-agent
+StateDirectoryMode=0700
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# /dev/kvm must stay visible so the agent can report whether it is usable.
+PrivateDevices=false
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=1G
+TasksMax=256
+
+[Install]
+WantedBy=multi-user.target

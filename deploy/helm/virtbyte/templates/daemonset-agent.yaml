@@ -1,0 +1,142 @@
+{{- if .Values.agentDaemonSet.enabled -}}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "virtbyte.fullname" . }}-agent
+  labels:
+    {{- include "virtbyte.labels" . | nindent 4 }}
+    app.kubernetes.io/component: agent
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "virtbyte.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "virtbyte.name" . }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: agent
+    spec:
+      hostNetwork: true
+      hostPID: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agentDaemonSet.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agentDaemonSet.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: agent
+          image: "{{ .Values.agentDaemonSet.image.repository }}:{{ .Values.agentDaemonSet.image.tag }}"
+          imagePullPolicy: {{ .Values.agentDaemonSet.image.pullPolicy }}
+          command: ["virtbyte-agent", "serve"]
+          ports:
+            - name: mtls
+              containerPort: {{ .Values.agentDaemonSet.port }}
+              hostPort: {{ .Values.agentDaemonSet.port }}
+          env:
+            - name: VIRTBYTE_AGENT_LIBVIRT_URI
+              value: {{ .Values.agentDaemonSet.libvirtUri | quote }}
+            - name: VIRTBYTE_AGENT_HOST
+              value: "0.0.0.0"
+            - name: VIRTBYTE_AGENT_PORT
+              value: {{ .Values.agentDaemonSet.port | quote }}
+            - name: VIRTBYTE_AGENT_STATE_DIR
+              value: "/var/lib/virtbyte-agent"
+            - name: VIRTBYTE_AGENT_REQUIRE_KVM
+              value: {{ .Values.agentDaemonSet.requireKvm | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_VM_ACTIONS
+              value: {{ .Values.agentDaemonSet.allowVmActions | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_PROVISIONING
+              value: {{ .Values.agentDaemonSet.allowProvisioning | quote }}
+            - name: VIRTBYTE_AGENT_APPROVED_STORAGE_POOLS
+              value: {{ .Values.agentDaemonSet.approvedStoragePools | quote }}
+            - name: VIRTBYTE_AGENT_APPROVED_NETWORKS
+              value: {{ .Values.agentDaemonSet.approvedNetworks | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_FORCE_STOP
+              value: {{ .Values.agentDaemonSet.allowForceStop | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_CONSOLE
+              value: {{ .Values.agentDaemonSet.allowConsole | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_SNAPSHOTS
+              value: {{ .Values.agentDaemonSet.allowSnapshots | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_BACKUPS
+              value: {{ .Values.agentDaemonSet.allowBackups | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_ONLINE_OPS
+              value: {{ .Values.agentDaemonSet.allowOnlineOps | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_BROWSER_ISO
+              value: {{ .Values.agentDaemonSet.allowBrowserIso | quote }}
+            - name: VIRTBYTE_AGENT_BROWSER_ISO_MAX_SESSIONS
+              value: {{ .Values.agentDaemonSet.browserIsoMaxSessions | quote }}
+            - name: VIRTBYTE_AGENT_BROWSER_ISO_CHUNK_KIB
+              value: {{ .Values.agentDaemonSet.browserIsoChunkKib | quote }}
+            - name: VIRTBYTE_AGENT_BROWSER_ISO_CACHE_MIB
+              value: {{ .Values.agentDaemonSet.browserIsoCacheMib | quote }}
+            - name: VIRTBYTE_AGENT_BROWSER_ISO_BUFFER_FRAMES
+              value: {{ .Values.agentDaemonSet.browserIsoBufferFrames | quote }}
+            - name: VIRTBYTE_AGENT_BROWSER_ISO_READ_TIMEOUT_SECONDS
+              value: {{ .Values.agentDaemonSet.browserIsoReadTimeoutSeconds | quote }}
+            - name: VIRTBYTE_AGENT_BROWSER_ISO_IDLE_TIMEOUT_SECONDS
+              value: {{ .Values.agentDaemonSet.browserIsoIdleTimeoutSeconds | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_LIVE_MIGRATION
+              value: {{ .Values.agentDaemonSet.allowLiveMigration | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_STORAGE_ADMIN
+              value: {{ .Values.agentDaemonSet.allowStorageAdmin | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_NETWORK_ADMIN
+              value: {{ .Values.agentDaemonSet.allowNetworkAdmin | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_VM_DELETION
+              value: {{ .Values.agentDaemonSet.allowVmDeletion | quote }}
+            - name: VIRTBYTE_AGENT_ALLOW_RETAINED_CLEANUP
+              value: {{ .Values.agentDaemonSet.allowRetainedCleanup | quote }}
+          securityContext:
+            runAsUser: 0
+            {{- if gt (int .Values.agentDaemonSet.libvirtGid) 0 }}
+            runAsGroup: {{ .Values.agentDaemonSet.libvirtGid }}
+            {{- end }}
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: state
+              mountPath: /var/lib/virtbyte-agent
+            - name: libvirt
+              mountPath: /run/libvirt
+              readOnly: true
+            - name: os-release
+              mountPath: /etc/os-release
+              readOnly: true
+            - name: kvm
+              mountPath: /dev/kvm
+          resources:
+            {{- toYaml .Values.agentDaemonSet.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: state
+          hostPath:
+            path: {{ .Values.agentDaemonSet.stateDirHostPath | quote }}
+            type: DirectoryOrCreate
+        - name: libvirt
+          hostPath:
+            path: {{ .Values.agentDaemonSet.libvirtRunDir | quote }}
+            type: Directory
+        - name: os-release
+          hostPath:
+            path: /etc/os-release
+            type: File
+        - name: kvm
+          hostPath:
+            path: /dev/kvm
+            type: CharDevice
+{{- end -}}

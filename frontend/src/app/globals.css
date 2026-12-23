@@ -1,0 +1,404 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-interface);
+  --font-mono: var(--font-numeric);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-status-good: var(--status-good);
+  --color-status-warning: var(--status-warning);
+  --color-status-bad: var(--status-bad);
+  --color-status-info: var(--status-info);
+  --color-status-muted: var(--status-muted);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
+}
+
+:root {
+  --font-interface: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-numeric: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --radius: 6px;
+  --background: #f8f8f5;
+  --foreground: #202a2d;
+  --card: #fffefa;
+  --card-foreground: #202a2d;
+  --popover: #ffffff;
+  --popover-foreground: #202a2d;
+  --primary: #006d75;
+  --primary-foreground: #ffffff;
+  --secondary: #e6e9e5;
+  --secondary-foreground: #29373a;
+  --muted: #e8ebe7;
+  --muted-foreground: #58656a;
+  --accent: #dceae7;
+  --accent-foreground: #005b62;
+  --destructive: #b43142;
+  --destructive-foreground: #ffffff;
+  --border: #d5d9d5;
+  --input: #859397;
+  --ring: #006d75;
+  --status-good: #246b48;
+  --status-warning: #8d570c;
+  --status-bad: #b43142;
+  --status-info: #345f9d;
+  --status-muted: #58656a;
+  --chart-1: #006d75;
+  --chart-2: #ad631c;
+  --chart-3: #345f9d;
+  --chart-4: #246b48;
+  --chart-5: #8d5271;
+  --sidebar: #20292d;
+  --sidebar-foreground: #e5edeb;
+  --sidebar-primary: #56d5d0;
+  --sidebar-primary-foreground: #132224;
+  --sidebar-accent: #344449;
+  --sidebar-accent-foreground: #e5edeb;
+  --sidebar-border: #415054;
+  --sidebar-ring: #56d5d0;
+}
+
+.dark {
+  --background: #1b2226;
+  --foreground: #e5edeb;
+  --card: #252e32;
+  --card-foreground: #e5edeb;
+  --popover: #252e33;
+  --popover-foreground: #e5edeb;
+  --primary: #56d5d0;
+  --primary-foreground: #102a2b;
+  --secondary: #2b3539;
+  --secondary-foreground: #e5edeb;
+  --muted: #293338;
+  --muted-foreground: #a9b7ba;
+  --accent: #314549;
+  --accent-foreground: #a9edeb;
+  --destructive: #ff8390;
+  --destructive-foreground: #351018;
+  --border: #38464b;
+  --input: #64787d;
+  --ring: #56d5d0;
+  --status-good: #79d6a0;
+  --status-warning: #f4bc63;
+  --status-bad: #ff8390;
+  --status-info: #a0bff1;
+  --status-muted: #a9b7ba;
+  --chart-1: #56d5d0;
+  --chart-2: #f4bc63;
+  --chart-3: #a0bff1;
+  --chart-4: #79d6a0;
+  --chart-5: #db9bb9;
+  --sidebar: #111619;
+  --sidebar-border: #2d393d;
+}
+
+/* The operator shell has its own persistent dark palette in either workspace theme.
+   Portaled dialogs use the workspace palette as they are outside this scope. */
+[data-vb-shell] {
+  --background: var(--sidebar);
+  --foreground: var(--sidebar-foreground);
+  --card: #29363a;
+  --card-foreground: var(--sidebar-foreground);
+  --primary: var(--sidebar-primary);
+  --primary-foreground: var(--sidebar-primary-foreground);
+  --secondary: #344449;
+  --secondary-foreground: var(--sidebar-foreground);
+  --muted: #344449;
+  --muted-foreground: #b2c1c3;
+  --accent: var(--sidebar-accent);
+  --accent-foreground: var(--sidebar-accent-foreground);
+  --border: var(--sidebar-border);
+  --input: #74878b;
+  --ring: var(--sidebar-ring);
+  --status-good: #79d6a0;
+  --status-warning: #f4bc63;
+  --status-bad: #ff8390;
+  --status-info: #a0bff1;
+  --status-muted: #a9b7ba;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  ::selection {
+    background-color: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+}
+
+/* Hide native number input spinners — steppers are rendered in the UI */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Custom slim scrollbars for long lists and tables */
+.scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
+}
+.scrollbar-slim::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-slim::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-slim::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+  border-radius: 9999px;
+}
+.scrollbar-slim::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
+}
+
+
+/* Resource surfaces use common row geometry and a thin active-resource edge. */
+[data-slot="table-row"][data-state="selected"] > td:first-child {
+  box-shadow: inset 3px 0 var(--primary);
+}
+
+.vb-nav-selected {
+  box-shadow: inset 3px 0 var(--sidebar-primary);
+  background: color-mix(in srgb, var(--sidebar-primary) 13%, var(--sidebar));
+  color: var(--sidebar-primary);
+}
+
+.vb-nav-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.vb-brand-mark {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  background: url('/favicon.svg') center / contain no-repeat;
+}
+
+.vb-capacity-strip {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.vb-capacity-strip > [data-slot="stat-card"] {
+  border-width: 0;
+  border-radius: 0;
+}
+
+.vb-capacity-meter::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background: repeating-linear-gradient(to right, transparent 0, transparent calc(5% - 1px), var(--card) calc(5% - 1px), var(--card) 5%);
+}
+
+/* Dialogs and management panels share the same visible window chrome. */
+.vb-window-frame {
+  --vb-window-inset: 1.25rem;
+  box-shadow: 0 0 0 1px #0e171c24, 0 24px 80px -24px #0a131db3;
+}
+
+.vb-window-header:not(.sr-only) {
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--sidebar-border);
+  box-shadow: inset 3px 0 var(--sidebar-primary);
+}
+
+:where([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) > .vb-window-header:not(.sr-only) {
+  margin-inline: calc(-1 * var(--vb-window-inset));
+  margin-block-start: calc(-1 * var(--vb-window-inset));
+}
+
+[data-window-expandable] > .vb-window-header:not(.sr-only) {
+  padding-inline-end: 6rem;
+}
+
+[data-slot="alert-dialog-content"]:has(> .vb-window-header + .vb-window-footer) {
+  row-gap: 0;
+}
+
+[data-slot="alert-dialog-header"].vb-window-header {
+  box-shadow: inset 3px 0 var(--status-warning);
+}
+
+.vb-window-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 3px;
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms;
+}
+
+.vb-window-control:hover {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-primary);
+}
+
+.vb-window-control:focus-visible {
+  outline: 2px solid var(--sidebar-ring);
+  outline-offset: 2px;
+}
+
+:where([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) > .vb-window-footer,
+:where([data-slot="dialog-content"] > form) > .vb-window-footer:last-child {
+  margin-inline: calc(-1 * var(--vb-window-inset));
+  margin-block-end: calc(-1 * var(--vb-window-inset));
+  padding: 0.875rem var(--vb-window-inset);
+  background: var(--muted);
+}
+
+/* Notifications use compact window chrome and semantic status colors. */
+.vb-toast-viewport {
+  position: fixed;
+  inset-inline-end: 1rem;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  width: min(27rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  z-index: 100;
+  pointer-events: none;
+}
+
+.vb-toast {
+  --vb-toast-signal: #56d5d0;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 0 0 1px #0e171c18, 0 12px 32px -10px #0a131d75;
+}
+
+.vb-toast[data-variant="success"] { --vb-toast-signal: #79d6a0; }
+.vb-toast[data-variant="info"] { --vb-toast-signal: #a0bff1; }
+.vb-toast[data-variant="warning"] { --vb-toast-signal: #f4bc63; }
+.vb-toast[data-variant="destructive"] { --vb-toast-signal: #ff8390; }
+
+.vb-toast-header {
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+  box-shadow: inset 3px 0 var(--vb-toast-signal);
+}
+
+.vb-toast-icon {
+  color: var(--vb-toast-signal);
+  border: 1px solid color-mix(in srgb, var(--vb-toast-signal) 45%, transparent);
+  background: color-mix(in srgb, var(--vb-toast-signal) 12%, var(--sidebar));
+}
+
+.vb-toast-control {
+  border: 1px solid var(--sidebar-border);
+  border-radius: 3px;
+  color: var(--sidebar-foreground);
+  background: var(--sidebar);
+}
+
+.vb-toast-control:hover {
+  color: var(--vb-toast-signal);
+  background: var(--sidebar-accent);
+}
+
+.vb-toast-control:focus-visible {
+  outline: 2px solid var(--vb-toast-signal);
+  outline-offset: 2px;
+}
+
+.vb-toast-body {
+  border-top: 1px solid var(--border);
+}
+
+/* Floating menus use the same crisp frame and selection edge. */
+.vb-floating-panel {
+  border-color: var(--sidebar-border);
+  border-radius: 3px;
+  box-shadow: 0 8px 26px -8px #0a131d75;
+}
+
+[data-slot="dropdown-menu-item"][data-highlighted],
+[data-slot="select-item"][data-highlighted],
+[data-slot="select-item"][data-state="checked"] {
+  box-shadow: inset 2px 0 var(--primary);
+}
+
+[data-slot="dropdown-menu-item"][data-variant="destructive"][data-highlighted] {
+  box-shadow: inset 2px 0 var(--destructive);
+}
+
+.vb-auth-screen {
+  background-color: #20292d;
+  background-image: linear-gradient(#ffffff09 1px, transparent 1px), linear-gradient(90deg, #ffffff09 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.vb-auth-panel {
+  border-top: 4px solid var(--primary);
+  box-shadow: 0 18px 48px #0c151c45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

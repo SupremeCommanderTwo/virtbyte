@@ -1,0 +1,7 @@
+# Lets the agent see /dev/kvm, so its host report says whether KVM is accessible.
+# Host libvirt runs QEMU and owns the device; discovery and provisioning work without it.
+# tools/docker.sh adds this file when .local/docker/compose.env sets KVM_GID.
+services:
+  agent:
+    devices: [/dev/kvm:/dev/kvm:rw]
+    group_add: ["${KVM_GID:?set KVM_GID to the numeric group of /dev/kvm}"]
