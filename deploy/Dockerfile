@@ -23,7 +23,7 @@ FROM frontend-deps AS frontend-build
 COPY frontend/ ./
 RUN pnpm build
 
-FROM nginx:1.27-alpine AS frontend-prod
+FROM nginx:1.31-alpine AS frontend-prod
 LABEL org.opencontainers.image.licenses="MIT"
 COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=frontend-build /src/frontend/out /usr/share/nginx/html
