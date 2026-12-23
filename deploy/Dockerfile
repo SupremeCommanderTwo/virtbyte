@@ -3,7 +3,7 @@
 #   docker build --network host -f deploy/Dockerfile --target frontend-dev -t virtbyte-frontend:dev .
 #   docker build --network host -f deploy/Dockerfile --target frontend-prod -t virtbyte-frontend:prod .
 
-FROM node:22-alpine AS frontend-deps
+FROM node:26-alpine AS frontend-deps
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 WORKDIR /src/frontend
