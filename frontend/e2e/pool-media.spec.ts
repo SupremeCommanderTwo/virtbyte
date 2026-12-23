@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CLUSTER_ID, createInitialMockState, installMockControlPlane, NODE_ID, POOL_UUID } from "./fixtures";
+import { CLUSTER_ID, createInitialMockState, installMockControlPlane, NODE_ID, POOL_UUID, PROJECT_ID, submitMutation } from "./fixtures";
 
 test("uploads ISO into active libvirt pool without backend directory and performs volume clone/resize/wipe", async ({
   page,
@@ -21,7 +21,7 @@ test("uploads ISO into active libvirt pool without backend directory and perform
     mimeType: "application/octet-stream",
     buffer: Buffer.from("ISO-POOL-E2E-CONTENT"),
   });
-  await page.getByRole("dialog").getByRole("button", { name: "Upload ISO" }).click();
+  await submitMutation(page, page.getByRole("dialog").getByRole("button", { name: "Upload ISO" }), `/api/v1/projects/${PROJECT_ID}/storage/isos`);
 
   await expect(page.getByText("alpine-virt.iso").first()).toBeVisible();
   const reserveCall = state.calls.find((c) => c.method === "POST" && c.pathname.endsWith("/storage/isos"));
@@ -44,7 +44,7 @@ test("uploads ISO into active libvirt pool without backend directory and perform
 
   await sheet.getByRole("button", { name: "Resize" }).nth(1).click();
   await page.locator("#resize-gib").fill("25");
-  await page.getByRole("dialog").last().getByRole("button", { name: "Resize" }).click();
+  await submitMutation(page, page.getByRole("dialog").last().getByRole("button", { name: "Resize" }), `/api/v1/storage/pools/${NODE_ID}/${POOL_UUID}/volumes/ubuntu-e2e-clone.qcow2`, "PATCH");
 
   await sheet.getByRole("button", { name: "Wipe & delete" }).nth(1).click();
   await expect(sheet.getByText("ubuntu-e2e-clone.qcow2")).toHaveCount(0);
@@ -61,7 +61,7 @@ test("uploads ISO into active libvirt pool without backend directory and perform
   await addDialog.locator("#pool-name").fill("cluster-nfs");
   await addDialog.locator("#pool-src-host").fill("10.0.0.99");
   await addDialog.locator("#pool-src-path").fill("/exports/virtbyte");
-  await addDialog.getByRole("button", { name: "Create pool" }).click();
+  await submitMutation(page, addDialog.getByRole("button", { name: "Create pool" }), "/api/v1/storage/pools");
 
   const createPoolCall = state.calls.find((c) => c.method === "POST" && c.pathname === "/api/v1/storage/pools");
   expect(createPoolCall?.body).toMatchObject({
@@ -108,7 +108,7 @@ test("supports ISO URL pull, stateless OVA pool import, datastore URL pull, and 
     mimeType: "application/octet-stream",
     buffer: Buffer.from("OVA-MOCK-BYTES"),
   });
-  await ovaDialog.getByRole("button", { name: "Import OVA" }).click();
+  await submitMutation(page, ovaDialog.getByRole("button", { name: "Import OVA" }), `/api/v1/projects/${PROJECT_ID}/storage/ova/import`);
   const ovaCall = state.calls.find((c) => c.method === "POST" && c.pathname.endsWith("/storage/ova/import"));
   expect(ovaCall?.search).toContain(`node_id=${NODE_ID}`);
   expect(ovaCall?.search).toContain(`pool_uuid=${POOL_UUID}`);
@@ -137,7 +137,7 @@ test("supports ISO URL pull, stateless OVA pool import, datastore URL pull, and 
   await page.getByRole("option", { name: /nvme-pool/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Create stopped VM" }).click();
+  await submitMutation(page, page.getByRole("button", { name: "Create stopped VM" }), `/api/v1/projects/${PROJECT_ID}/provision`);
 
   const provCall = state.calls.find(
     (c) => c.method === "POST" && (c.pathname.endsWith("/provision") || c.pathname.endsWith("/schedule"))

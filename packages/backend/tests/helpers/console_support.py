@@ -187,6 +187,7 @@ async def rig(local: LocalBackend, pki: Path, tmp_path: Path) -> AsyncIterator[R
         try:
             yield built
         finally:
+            await local.services.agents.aclose()
             journal.close()
             await vnc.stop()
 

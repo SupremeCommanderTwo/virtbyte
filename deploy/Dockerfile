@@ -3,9 +3,8 @@
 #   docker build --network host -f deploy/Dockerfile --target frontend-dev -t virtbyte-frontend:dev .
 #   docker build --network host -f deploy/Dockerfile --target frontend-prod -t virtbyte-frontend:prod .
 
-FROM node:22-alpine AS frontend-deps
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+FROM node:26-alpine AS frontend-deps
+RUN npm install --global pnpm@10.33.0
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
@@ -23,7 +22,7 @@ FROM frontend-deps AS frontend-build
 COPY frontend/ ./
 RUN pnpm build
 
-FROM nginx:1.27-alpine AS frontend-prod
+FROM nginx:1.31-alpine AS frontend-prod
 LABEL org.opencontainers.image.licenses="MIT"
 COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=frontend-build /src/frontend/out /usr/share/nginx/html

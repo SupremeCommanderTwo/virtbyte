@@ -7,6 +7,7 @@ import {
   POOL_ID,
   PROJECT_ID,
   RETAINED_DISK_ID,
+  submitMutation,
 } from "./fixtures";
 
 test("provisions image-backed VM with data disk, retained disk, cloud-init, and hardware overrides", async ({ page }) => {
@@ -93,7 +94,7 @@ test("uses automatic scheduler endpoint when auto-placement is checked", async (
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByText("Automatic scheduler")).toBeVisible();
-  await page.getByRole("button", { name: "Create stopped VM" }).click();
+  await submitMutation(page, page.getByRole("button", { name: "Create stopped VM" }), `/api/v1/projects/${PROJECT_ID}/schedule`);
 
   const scheduleCall = state.calls.find(
     (call) => call.method === "POST" && call.pathname === `/api/v1/projects/${PROJECT_ID}/schedule`

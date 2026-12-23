@@ -1,7 +1,8 @@
-import type { Page, Route } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import type { Project, ProjectRoleView } from "../src/api/types";
 import type { components } from "../src/api/schema";
 
+const HA_REPLICA_ID = "01900000-0000-7000-8000-000000000200";
 export const CLUSTER_ID = "01900000-0000-7000-8000-000000000001";
 export const PROJECT_ID = "01900000-0000-7000-8000-000000000002";
 export const NODE_ID = "01900000-0000-7000-8000-000000000011";
@@ -54,6 +55,16 @@ export async function openSection(page: Page, label: string) {
   }
   await button.click();
   return button;
+}
+
+export async function submitMutation(page: Page, button: Locator, pathname: string, method = "POST") {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.request().method() === method && new URL(response.url()).pathname === pathname
+    ),
+    button.click(),
+  ]);
+  expect(response.ok(), `${method} ${pathname} returned ${response.status()}`).toBe(true);
 }
 
 interface RecordedCall {
@@ -667,6 +678,9 @@ export async function installMockControlPlane(page: Page, state: MockState): Pro
       if (pathname === `/api/v1/projects/${PROJECT_ID}/tasks`) {
         return fulfillJson(route, { items: state.tasks, next_before: null });
       }
+      if (pathname === "/api/v1/events/stream" || pathname === `/api/v1/projects/${PROJECT_ID}/events/stream`) {
+        return route.fulfill({ contentType: "text/event-stream", body: "retry: 60000\n: connected\n\n" });
+      }
       if (pathname === `/api/v1/projects/${PROJECT_ID}/events` || pathname === "/api/v1/events" || pathname === "/api/v1/vms") {
         return fulfillJson(route, { items: [], next_before: null, next_after: null });
       }
@@ -683,7 +697,19 @@ export async function installMockControlPlane(page: Page, state: MockState): Pro
         } satisfies components["schemas"]["CapacityForecastView"]);
       }
       if (pathname === "/api/v1/cluster/ha") {
-        return fulfillJson(route, { active_replicas: 1, leader_id: "replica-1", replicas: [] });
+        return fulfillJson(route, {
+          this_backend_id: HA_REPLICA_ID,
+          multi_replica_ready: false,
+          cross_replica_console_grants_enabled: false,
+          leases: [],
+          replicas: [{
+            id: HA_REPLICA_ID,
+            hostname: "backend-e2e-01",
+            version: "0.1.0",
+            started_at_unix_ms: now,
+            last_heartbeat_at_unix_ms: now,
+          }],
+        } satisfies components["schemas"]["HaClusterStatusView"]);
       }
       if (pathname.endsWith("/resilience/policy")) {
         return fulfillJson(route, {

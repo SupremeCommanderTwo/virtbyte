@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createInitialMockState, installMockControlPlane } from "./fixtures";
+import { createInitialMockState, installMockControlPlane, submitMutation } from "./fixtures";
 
 test("switches interface language across supported locales and persists preference", async ({ page }) => {
   const state = createInitialMockState();
@@ -10,7 +10,7 @@ test("switches interface language across supported locales and persists preferen
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: /^Workloads/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Interface language" }).click();
-  await page.getByRole("menuitem", { name: /Русский/ }).click();
+  await submitMutation(page, page.getByRole("menuitem", { name: /Русский/ }), "/api/v1/profile/locale", "PATCH");
 
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: /^Виртуальные машины/ })).toBeVisible();
@@ -37,6 +37,42 @@ test("switches interface language across supported locales and persists preferen
   await page.getByRole("menuitem", { name: /Español/ }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: /^Cargas de trabajo/ })).toBeVisible();
+});
+
+test("persists rapid language changes in selection order", async ({ page }) => {
+  const state = createInitialMockState();
+  await installMockControlPlane(page, state);
+  const firstStarted = Promise.withResolvers<void>();
+  const releaseFirst = Promise.withResolvers<void>();
+  const requestedLocales: string[] = [];
+  await page.route("**/api/v1/profile/locale", async (route) => {
+    const { locale } = route.request().postDataJSON() as { locale: string };
+    requestedLocales.push(locale);
+    if (locale === "ru") {
+      firstStarted.resolve();
+      await releaseFirst.promise;
+    }
+    await route.fallback();
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Interface language" }).click();
+  await page.getByRole("menuitem", { name: /Русский/ }).click();
+  await firstStarted.promise;
+  try {
+    await page.getByRole("button", { name: "Язык интерфейса" }).click();
+    const secondStarted = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === "/api/v1/profile/locale" && request.postDataJSON()?.locale === "zh",
+      { timeout: 1000 },
+    ).then(() => true, () => false);
+    await page.getByRole("menuitem", { name: /中文/ }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh");
+    expect(await secondStarted).toBe(false);
+  } finally {
+    releaseFirst.resolve();
+  }
+  await expect.poll(() => requestedLocales).toEqual(["ru", "zh"]);
+  await expect.poll(() => state.users.find((user) => user.username === state.currentUsername)?.locale).toBe("zh");
 });
 
 test("supports switching language on the unauthenticated sign-in screen", async ({ page }) => {

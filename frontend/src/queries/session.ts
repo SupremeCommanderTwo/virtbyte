@@ -2,13 +2,14 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
+  csrfHeaders,
   getAuthRequiredNotice,
   setAuthRequiredNotice,
   setCsrfToken,
   subscribeAuthRequiredNotice,
 } from "../api/client";
 import { ensureOk, unwrap } from "../api/errors";
-import type { SupportedLocale, UserAdminUpdateRequest, UserCreateRequest, UserProfileUpdate } from "../api/types";
+import type { SessionView, SupportedLocale, UserAdminUpdateRequest, UserCreateRequest, UserProfileUpdate } from "../api/types";
 
 const SESSION_RETRIES = 2;
 const SESSION_RETRY_DELAY_MS = 1000;
@@ -109,11 +110,23 @@ export function useUpdateProfile() {
 
 export function useUpdateLocale() {
   const queryClient = useQueryClient();
+  const isCurrentSession = (userId: string | null) => {
+    const session = queryClient.getQueryData<SessionView>(sessionKeys.current);
+    return Boolean(
+      session?.authenticated &&
+      (session.user_id ?? null) === userId &&
+      (session.csrf_token ?? null) === (csrfHeaders()["x-csrf-token"] ?? null)
+    );
+  };
 
   return useMutation({
-    mutationFn: async (locale: SupportedLocale | null) =>
-      unwrap(await api.PATCH("/api/v1/profile/locale", { body: { locale } }), "Could not save language preference"),
-    onSuccess: (updated) => {
+    scope: { id: "profile-locale" },
+    mutationFn: async ({ locale, userId }: { locale: SupportedLocale | null; userId: string | null }) => {
+      if (!isCurrentSession(userId)) return null;
+      return unwrap(await api.PATCH("/api/v1/profile/locale", { body: { locale } }), "Could not save language preference");
+    },
+    onSuccess: (updated, { userId }) => {
+      if (!updated || !isCurrentSession(userId)) return;
       queryClient.setQueryData(sessionKeys.current, (prev: Record<string, unknown> | undefined) =>
         prev ? { ...prev, locale: updated.locale ?? null } : prev
       );

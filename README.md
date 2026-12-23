@@ -162,7 +162,7 @@ TLS and enroll your hypervisor agents. For the initial administrator, follow the
 ### Native installation
 
 The repository includes a systemd installer for Linux hosts. Install the prerequisites
-(`uv`, Python 3.14 and, when building the frontend, Node.js 22 and pnpm 10) before running
+(`uv`, Python 3.14 and, when building the frontend, Node.js 22+ and pnpm 10) before running
 the installer from the checkout.
 
 ```bash
@@ -241,7 +241,7 @@ Host agents execute infrastructure operations under explicit capability grants.
 
 ## Development
 
-Use Python 3.14+, `uv`, Node.js 22 and pnpm 10. PostgreSQL test binaries, `libvirtd`, QEMU (including `qemu-system-x86_64`, `qemu-img` and `qemu-io`),
+Use Python 3.14+, `uv`, Node.js 22+ and pnpm 10. PostgreSQL test binaries, `libvirtd`, QEMU (including `qemu-system-x86_64`, `qemu-img` and `qemu-io`),
 `bubblewrap` and `xorriso` are needed for the full backend and agent test suites.
 
 ```bash

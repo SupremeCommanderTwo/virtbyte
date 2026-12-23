@@ -42,7 +42,7 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
   files: ["**/*.{js,mjs,cjs}"],
   rules: { "no-unused-vars": ["error", { argsIgnorePattern: "^_" }] },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills"]
+  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "test-results/**", "playwright-report/**", "next-env.d.ts", "examples/**", "skills"]
 }];
 
 export default eslintConfig;

@@ -93,6 +93,8 @@ async def start_agent(site: Site, stack: AsyncExitStack) -> None:
             app, certificate=identity.certificate, key=identity.key, client_ca=identity.client_ca, port=site.agent_port
         )
     )
+    # Release pooled TLS connections before stopping this agent instance.
+    stack.push_async_callback(site.backend.services.agents.aclose)
 
 
 async def test_an_enrolled_agent_is_polled_and_shown_online(site: Site) -> None:

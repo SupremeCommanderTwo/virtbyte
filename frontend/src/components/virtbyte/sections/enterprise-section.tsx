@@ -24,6 +24,7 @@ import { useHaStatus, useStepDownHaRole } from "@/queries/operations-ha";
 import { Field } from "../form-bits";
 import { useI18n } from "../i18n-provider";
 import { SectionHeader } from "../section-header";
+import { QueryErrorState } from "../query-error-state";
 import { StatCard } from "../stat-card";
 import { StatusBadge } from "../status-badge";
 import { ProjectUserQuotasCard } from "../user-quotas-panel";
@@ -472,46 +473,57 @@ export function HaClusterSection() {
   const stepDown = useStepDownHaRole();
   const data = haQuery.data;
 
+  const header = (
+    <SectionHeader
+      eyebrow={t("sections.eyebrows.platform")}
+      title={t("nav.sections.ha")}
+      description={t("sections.descriptions.ha")}
+    />
+  );
+
+  if (!data) {
+    return (
+      <div className="space-y-8">
+        {header}
+        {haQuery.isError ? <QueryErrorState query={haQuery} /> : <p className="text-sm text-muted-foreground">{t("common.loading")}</p>}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
-      <SectionHeader
-        eyebrow={t("sections.eyebrows.platform")}
-        title={t("nav.sections.ha")}
-        description={t("sections.descriptions.ha")}
-      />
-
-      {data ? (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard
-            label={t("platformIdentity.ha.currentBackendReplica")}
-            value={data.this_backend_id.slice(0, 8)}
-            icon={ShieldCheck}
-          />
-          <StatCard
-            label={t("platformIdentity.ha.multiReplicaStatus")}
-            value={
-              data.multi_replica_ready
-                ? t("platformIdentity.ha.statusReady")
-                : t("platformIdentity.ha.statusSingleNode")
-            }
-            icon={ShieldCheck}
-          />
-          <StatCard
-            label={t("platformIdentity.ha.crossReplicaHmac")}
-            value={
-              data.cross_replica_console_grants_enabled
-                ? t("platformIdentity.ha.statusEnabled")
-                : t("platformIdentity.ha.statusDisabled")
-            }
-            icon={KeyRound}
-          />
-        </div>
-      ) : null}
+      {header}
+      {haQuery.isError && <QueryErrorState query={haQuery} />}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          label={t("platformIdentity.ha.currentBackendReplica")}
+          value={data.this_backend_id.slice(0, 8)}
+          icon={ShieldCheck}
+        />
+        <StatCard
+          label={t("platformIdentity.ha.multiReplicaStatus")}
+          value={
+            data.multi_replica_ready
+              ? t("platformIdentity.ha.statusReady")
+              : t("platformIdentity.ha.statusSingleNode")
+          }
+          icon={ShieldCheck}
+        />
+        <StatCard
+          label={t("platformIdentity.ha.crossReplicaHmac")}
+          value={
+            data.cross_replica_console_grants_enabled
+              ? t("platformIdentity.ha.statusEnabled")
+              : t("platformIdentity.ha.statusDisabled")
+          }
+          icon={KeyRound}
+        />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="border-b pb-4">
-            <CardTitle>{t("platformIdentity.ha.leasesTitle", { count: (data?.leases ?? []).length })}</CardTitle>
+            <CardTitle>{t("platformIdentity.ha.leasesTitle", { count: data.leases.length })}</CardTitle>
             <CardDescription>{t("platformIdentity.ha.leasesDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -525,7 +537,7 @@ export function HaClusterSection() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(data?.leases ?? []).map((lease) => (
+                {data.leases.map((lease) => (
                   <TableRow key={lease.role}>
                     <TableCell className="pl-6 font-mono text-xs">{lease.role}</TableCell>
                     <TableCell className="font-mono text-xs">{lease.leader_id.slice(0, 8)}</TableCell>
@@ -533,7 +545,7 @@ export function HaClusterSection() {
                       <StatusBadge status={lease.active ? "active" : "offline"} />
                     </TableCell>
                     <TableCell className="pr-6 text-right">
-                      {lease.active && lease.leader_id === data?.this_backend_id ? (
+                      {lease.active && lease.leader_id === data.this_backend_id ? (
                         <Button
                           size="sm"
                           variant="outline"
@@ -557,7 +569,7 @@ export function HaClusterSection() {
 
         <Card>
           <CardHeader className="border-b pb-4">
-            <CardTitle>{t("platformIdentity.ha.replicasTitle", { count: (data?.replicas ?? []).length })}</CardTitle>
+            <CardTitle>{t("platformIdentity.ha.replicasTitle", { count: data.replicas.length })}</CardTitle>
             <CardDescription>{t("platformIdentity.ha.replicasDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -570,7 +582,7 @@ export function HaClusterSection() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(data?.replicas ?? []).map((r) => (
+                {data.replicas.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell className="pl-6 font-mono text-xs">{r.id.slice(0, 8)}</TableCell>
                     <TableCell className="text-xs">{r.hostname}</TableCell>

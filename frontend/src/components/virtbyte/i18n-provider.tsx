@@ -101,14 +101,16 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
   }, [locale]);
 
+  const authenticated = session.data?.authenticated;
+  const userId = session.data?.user_id ?? null;
   const setLocale = React.useCallback(
     (next: Locale | null) => {
       writeStoredLocale(next);
-      if (session.data?.authenticated) {
-        updateLocale.mutate(next);
+      if (authenticated) {
+        updateLocale.mutate({ locale: next, userId });
       }
     },
-    [session.data?.authenticated, updateLocale]
+    [authenticated, userId, updateLocale]
   );
 
   const t = React.useCallback(

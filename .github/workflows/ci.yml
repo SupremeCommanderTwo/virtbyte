@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14"
       - name: Install Python test infrastructure
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14"
       - uses: pnpm/action-setup@v4
@@ -49,7 +49,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: uv sync --frozen
@@ -59,8 +59,16 @@ jobs:
       - run: pnpm -C frontend build
       - run: pnpm -C frontend exec playwright install --with-deps chromium
       - run: pnpm -C frontend test:e2e --workers=2
-        env:
-          CHROMIUM_PATH: ""
+      - name: Save browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-browser-diagnostics
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
 
   terraform:
     runs-on: ubuntu-latest
@@ -77,7 +85,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-yaml
       - run: bash tools/validate_helm.sh
 
@@ -126,7 +134,7 @@ jobs:
       IMAGE_PREFIX: ${{ needs.release-version.outputs.image-prefix }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14"
       - uses: pnpm/action-setup@v4
@@ -134,14 +142,14 @@ jobs:
           version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - uses: actions/setup-go@v5
         with:
           go-version-file: tools/terraform-provider-virtbyte/go.mod
           cache: false
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
       - name: Install native packaging and verification tools
         run: |
           curl -fsSL https://repo.goreleaser.com/apt/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/goreleaser.gpg
@@ -193,7 +201,7 @@ jobs:
           CHART_DIR="$chart" bash tools/validate_helm.sh
           helm package "$chart" --version "$VERSION" --app-version "$VERSION" --destination dist/release
       - name: Upload release files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-files
           path: dist/release/*
@@ -221,7 +229,7 @@ jobs:
       BUILD_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14"
       - name: Build image from the tagged checkout
@@ -257,7 +265,7 @@ jobs:
         run: |
           mkdir -p dist/images
           docker save "$IMAGE_PREFIX-$COMPONENT:$VERSION" | gzip -1 > "dist/images/$COMPONENT.tar.gz"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-image-${{ matrix.component }}
           path: dist/images/*.tar.gz
@@ -291,12 +299,12 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.release.outputs.publish == 'true'
         with:
           name: release-files
           path: dist/release
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.release.outputs.publish == 'true'
         with:
           pattern: release-image-*

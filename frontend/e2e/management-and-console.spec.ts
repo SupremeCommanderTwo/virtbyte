@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createInitialMockState, HELD_TASK_ID, installMockControlPlane, openSection, PROJECT_ID, RUNNING_VM_ID, STOPPED_VM_ID } from "./fixtures";
+import { createInitialMockState, HELD_TASK_ID, installMockControlPlane, openSection, PROJECT_ID, RUNNING_VM_ID, STOPPED_VM_ID, submitMutation } from "./fixtures";
 
 test("manages stopped VM: snapshots, backups, configure idempotent retry, force-stop, and delete", async ({ page }) => {
   const state = createInitialMockState();
@@ -53,14 +53,14 @@ test("manages stopped VM: snapshots, backups, configure idempotent retry, force-
   const forceStopBtn = page.getByRole("button", { name: "Force stop" });
   await expect(forceStopBtn).toBeDisabled();
   await page.locator("#force-stop-reason").fill("unresponsive guest");
-  await forceStopBtn.click();
+  await submitMutation(page, forceStopBtn, `/api/v1/projects/${PROJECT_ID}/vms/${STOPPED_VM_ID}/force-stop`);
 
   const deleteBtn = page.getByRole("button", { name: "Delete VM" });
   await expect(deleteBtn).toBeDisabled();
   await page.locator("#delete-vm-confirm").fill("wrong-name");
   await expect(deleteBtn).toBeDisabled();
   await page.locator("#delete-vm-confirm").fill("app-stopped");
-  await deleteBtn.click();
+  await submitMutation(page, deleteBtn, `/api/v1/projects/${PROJECT_ID}/vms/${STOPPED_VM_ID}/delete`);
 
   const deleteCall = state.calls.find(
     (call) => call.method === "POST" && call.pathname === `/api/v1/projects/${PROJECT_ID}/vms/${STOPPED_VM_ID}/delete`
@@ -111,7 +111,7 @@ test("recovers a held task from Durable tasks section", async ({ page }) => {
   await expect(page.getByText("Attention needed (1)")).toBeVisible();
   await page.getByRole("button", { name: "Retry" }).click();
   await page.locator("#retry-reason").fill("verified host back online");
-  await page.getByRole("button", { name: "Retry task" }).click();
+  await submitMutation(page, page.getByRole("button", { name: "Retry task" }), `/api/v1/projects/${PROJECT_ID}/tasks/${HELD_TASK_ID}/retry`);
 
   const retryCall = state.calls.find(
     (call) => call.method === "POST" && call.pathname === `/api/v1/projects/${PROJECT_ID}/tasks/${HELD_TASK_ID}/retry`

@@ -290,6 +290,8 @@ async def real_chain(
                 port=agent_port,
             )
         )
+        # Release the backend's pooled TLS connections before the agent listener shuts down.
+        stack.push_async_callback(backend.services.agents.aclose)
 
         await backend.services.collector.poll_once()
         node_detail = (await backend.browser.get(f"/api/v1/nodes/{node_id}")).json()

@@ -98,6 +98,7 @@ test("navigates workspace and platform sections without page or HTTP errors", as
     await expect(button).toHaveAttribute("aria-current", "page");
   }
 
+  await expect(page.getByText("backend-e2e-01", { exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
   expect(serverErrors).toEqual([]);
 });
@@ -258,4 +259,25 @@ test("uses VM state and object permissions for console and power controls", asyn
   await expect(row.getByRole("button", { name: "Console", exact: true })).toBeEnabled();
   await expect(row.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
   await expect(page.getByRole("row", { name: /db-running/ }).getByRole("button", { name: "Console", exact: true })).toBeDisabled();
+});
+
+
+test("shows invalid HA responses and recovers after retry", async ({ page }) => {
+  await installMockControlPlane(page, createInitialMockState());
+  let invalid = true;
+  await page.route("**/api/v1/cluster/ha", async (route) => {
+    if (invalid) {
+      await route.fulfill({ json: { active_replicas: 1, leader_id: "replica-1", replicas: [] } });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto("/");
+  await openSection(page, "Control-plane HA");
+  const error = page.getByRole("alert").filter({ hasText: "Invalid control-plane HA status response" });
+  await expect(error).toBeVisible();
+  invalid = false;
+  await error.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("backend-e2e-01", { exact: true })).toBeVisible();
+  await expect(error).toHaveCount(0);
 });

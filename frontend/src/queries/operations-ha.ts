@@ -223,7 +223,22 @@ export function useHaStatus({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: opsHaKeys.ha,
     enabled,
-    queryFn: async () => unwrap(await api.GET("/api/v1/cluster/ha"), "Could not load HA cluster status"),
+    queryFn: async () => {
+      const status = unwrap(await api.GET("/api/v1/cluster/ha"), "Could not load HA cluster status");
+      if (
+        !status ||
+        typeof status.this_backend_id !== "string" ||
+        typeof status.multi_replica_ready !== "boolean" ||
+        typeof status.cross_replica_console_grants_enabled !== "boolean" ||
+        !Array.isArray(status.leases) ||
+        !Array.isArray(status.replicas) ||
+        status.leases.some((lease) => typeof lease?.leader_id !== "string") ||
+        status.replicas.some((replica) => typeof replica?.id !== "string")
+      ) {
+        throw new Error("Invalid control-plane HA status response");
+      }
+      return status;
+    },
   });
 }
 
