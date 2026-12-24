@@ -43,3 +43,19 @@ in GitHub Packages.
 
 Verify downloaded files using `sha256sum -c SHA256SUMS` from the directory
 containing the release assets.
+
+## Project site
+
+The GitHub Pages workflow publishes the project site from `site/` on changes to
+`main` that affect the site or its shared branding. In the repository's **Settings →
+Pages**, select **GitHub Actions** as the source, then run the **GitHub Pages** workflow.
+The deployment URL appears in the workflow run.
+
+Preview the staged site locally.
+
+```bash
+bash tools/build_pages.sh
+python3 -m http.server 8081 --bind 127.0.0.1 --directory dist/pages
+```
+
+Open <http://127.0.0.1:8081/>.

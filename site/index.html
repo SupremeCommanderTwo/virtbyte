@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Virtbyte is an open-source control plane for KVM and QEMU. Manage VMs, storage, networks and backups across libvirt hosts.">
+  <meta name="theme-color" content="#142226">
+  <title>Virtbyte — Virtualization management for KVM and QEMU</title>
+  <link rel="icon" href="assets/virtbyte-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="./" aria-label="Virtbyte home"><img src="assets/virtbyte-logo.svg" width="32" height="32" alt="">Virtbyte</a>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/SupremeCommanderTwo/virtbyte/blob/main/docs/usage.md">Docs</a>
+      </nav>
+      <a class="source" href="https://github.com/SupremeCommanderTwo/virtbyte">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1>One control plane for your <em>KVM hosts.</em></h1>
+          <p>Provision virtual machines, manage storage and networks, and open guest consoles from one place. Virtbyte runs on your Linux infrastructure and manages QEMU through libvirt.</p>
+          <div class="hero-actions">
+            <a class="button primary" href="#install">Get started <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="https://github.com/SupremeCommanderTwo/virtbyte/releases">View releases <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <figure class="preview">
+          <figcaption><span class="indicator" aria-hidden="true"></span> Workloads</figcaption>
+          <img src="assets/workloads.png" width="3360" height="1680" alt="Virtbyte workloads view showing five example virtual machines, their host, resources, power state and available actions">
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap section" id="features">
+      <h2>Manage the full VM lifecycle</h2>
+      <div class="feature-grid">
+        <article>
+          <h3>Provision and operate</h3>
+          <p>Adopt existing guests or provision from images, templates and ISOs. Queue power and configuration changes as durable tasks.</p>
+        </article>
+        <article>
+          <h3>Console and install</h3>
+          <p>Connect over browser VNC or serial. Stream a read-only ISO from your browser to install an operating system.</p>
+        </article>
+        <article>
+          <h3>Storage and networking</h3>
+          <p>Manage libvirt pools, volumes and virtual networks. Organize VLANs, security groups and address allocations.</p>
+        </article>
+        <article>
+          <h3>Back up and recover</h3>
+          <p>Take snapshots, schedule backups and restore guests. Track operations and failures in the task and event history.</p>
+        </article>
+        <article>
+          <h3>Enroll and monitor hosts</h3>
+          <p>Add hosts through mutually authenticated TLS. Monitor capacity, inventory and guest health from the control plane.</p>
+        </article>
+        <article>
+          <h3>Control access</h3>
+          <p>Use OIDC sign-in, project roles and per-resource access rules to manage shared infrastructure.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="install" id="install">
+      <div class="wrap section install-grid">
+        <div>
+          <h2>Start on a Linux KVM host</h2>
+          <p>Evaluate Virtbyte using Docker Compose on a host with libvirt, access to <code>/dev/kvm</code>, Docker Engine, <code>uv</code>, Python 3.14+ and OpenSSL.</p>
+          <p>Open <code>http://localhost:8080</code> and follow the <a href="https://github.com/SupremeCommanderTwo/virtbyte/blob/main/docs/runbooks/docker.md">local Docker guide</a> to enroll your first host.</p>
+          <ul class="install-links">
+            <li><a href="https://github.com/SupremeCommanderTwo/virtbyte/releases">DEB, RPM and Helm downloads <span aria-hidden="true">↗</span></a></li>
+            <li><a href="https://github.com/SupremeCommanderTwo/virtbyte/blob/main/docs/usage.md">Deployment and operations guide <span aria-hidden="true">↗</span></a></li>
+          </ul>
+        </div>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span>Docker quick start</span>
+            <button type="button" class="copy" data-copy="quickstart" hidden>Copy</button>
+          </div>
+          <pre tabindex="0"><code id="quickstart">git clone https://github.com/SupremeCommanderTwo/virtbyte.git
+cd virtbyte
+tools/docker.sh init
+tools/docker.sh up -d --build</code></pre>
+          <span id="copy-status" class="visually-hidden" role="status"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="./"><img src="assets/virtbyte-logo.svg" width="28" height="28" alt="">Virtbyte</a>
+      <nav aria-label="Project links">
+        <a href="https://github.com/SupremeCommanderTwo/virtbyte/issues">Issues</a>
+        <a href="https://github.com/SupremeCommanderTwo/virtbyte/blob/main/CONTRIBUTING.md">Contribute</a>
+        <a href="LICENSE">MIT license</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
